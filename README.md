@@ -61,7 +61,9 @@ To build a standalone program (Python is then not required to run it), double-cl
 
 API keys stay on your computer: in the Windows credential vault, or in a `.env` file next to `Lancer.bat`. Copy `.env.example` to `.env` and fill in one key. Do not share that file.
 
-Songs are stored in `%APPDATA%\SunoPromptGenerator`.
+Songs are stored in `%APPDATA%\AetherkorPromptStudio`.
+
+If songs are still in `%APPDATA%\SunoPromptGenerator`, the first launch copies that folder and leaves the old one in place.
 
 ## AI providers
 

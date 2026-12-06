@@ -7,7 +7,8 @@ from pathlib import Path
 
 from dotenv import dotenv_values
 
-SERVICE = "SunoPromptGenerator"
+SERVICE = "AetherkorPromptStudio"
+SERVICE_ANCIEN = "SunoPromptGenerator"
 
 
 class CoffreMemoire:
@@ -46,6 +47,57 @@ class CoffreSysteme:
             keyring.delete_password(SERVICE, nom)
         except keyring.errors.PasswordDeleteError:
             pass
+
+
+class CoffreWindows:
+    """Lit ou écrit un service du coffre Windows. La valeur n'est pas affichée."""
+
+    def lire(self, service: str, nom: str) -> str | None:
+        import keyring
+
+        return keyring.get_password(service, nom)
+
+    def ecrire(self, service: str, nom: str, valeur: str) -> None:
+        import keyring
+
+        keyring.set_password(service, nom, valeur)
+
+
+def noms_cles_coffre() -> list[str]:
+    """Noms des variables de clé, tels que le catalogue les donne. Pas les valeurs."""
+    from ..core.catalogues import fournisseurs
+
+    noms: list[str] = []
+    table = fournisseurs()
+    if not isinstance(table, dict):
+        return noms
+    for fiche in table.values():
+        if not isinstance(fiche, dict):
+            continue
+        env = fiche.get("env")
+        if isinstance(env, str) and env.strip():
+            noms.append(env.strip())
+    return noms
+
+
+def migrer_coffre_une_fois(marqueur: Path, coffre, noms: list[str]) -> None:
+    """Recopie les clés vers le nouveau service, une seule fois.
+
+    Si le fichier témoin existe déjà, l'ancien service n'est pas consulté.
+    Le témoin n'est écrit qu'après la copie, sans aucune clé dedans.
+    Une clé déjà présente sur le nouveau service n'est pas remplacée.
+    """
+    if marqueur.is_file():
+        return
+    for nom in noms:
+        presente = coffre.lire(SERVICE, nom)
+        if isinstance(presente, str) and presente.strip():
+            continue
+        ancienne = coffre.lire(SERVICE_ANCIEN, nom)
+        if isinstance(ancienne, str) and ancienne.strip():
+            coffre.ecrire(SERVICE, nom, ancienne)
+    marqueur.parent.mkdir(parents=True, exist_ok=True)
+    marqueur.write_text("", encoding="utf-8")
 
 
 def lire_fichier_env(chemin: Path) -> dict[str, str]:

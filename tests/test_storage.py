@@ -214,7 +214,7 @@ def test_import_ancien_dossier(tmp_path):
 def test_dossiers_de_donnees(tmp_path, monkeypatch):
     monkeypatch.delenv("SUNO_DATA_DIR", raising=False)
     monkeypatch.setenv("APPDATA", str(tmp_path / "appdata"))
-    assert dossier_donnees(racine=tmp_path / "programme") == tmp_path / "appdata" / "SunoPromptGenerator"
+    assert dossier_donnees(racine=tmp_path / "programme") == tmp_path / "appdata" / "AetherkorPromptStudio"
 
     racine = tmp_path / "portable"
     racine.mkdir()

@@ -6,7 +6,10 @@ import os
 import sys
 from pathlib import Path
 
-NOM_APPLICATION = "SunoPromptGenerator"
+NOM_APPLICATION = "AetherkorPromptStudio"
+NOM_ANCIEN_DOSSIER = "SunoPromptGenerator"
+NOM_COPIE_TRAVAIL = "AetherkorPromptStudio.copie"
+NOM_MARQUEUR_COFFRE = "AetherkorPromptStudio.coffre-migre"
 
 
 def candidats_livraison() -> list[Path]:
@@ -39,10 +42,43 @@ def dossier_programme() -> Path:
     return Path.cwd()
 
 
+def est_lien(chemin: Path) -> bool:
+    """Vrai pour un raccourci de dossier. On ne le suit pas."""
+    try:
+        if chemin.is_symlink():
+            return True
+    except OSError:
+        return False
+    detecter = getattr(chemin, "is_junction", None)
+    if detecter is None:
+        return False
+    try:
+        return bool(detecter())
+    except OSError:
+        return False
+
+
+def est_dossier_reel(chemin: Path) -> bool:
+    try:
+        return chemin.is_dir() and not est_lien(chemin)
+    except OSError:
+        return False
+
+
+def dossier_appdata(nom: str, appdata: Path | None = None) -> Path:
+    if appdata is not None:
+        return Path(appdata) / nom
+    valeur = os.environ.get("APPDATA")
+    if valeur:
+        return Path(valeur) / nom
+    return Path.home() / "AppData" / "Roaming" / nom
+
+
 def dossier_donnees(racine: Path | None = None) -> Path:
     """SUNO_DATA_DIR si défini, sinon user_data à côté du programme quand portable.flag existe.
 
-    Sinon %APPDATA%\\SunoPromptGenerator.
+    Sinon %APPDATA%\\AetherkorPromptStudio. Tant que ce dossier n'existe pas et que
+    l'ancien %APPDATA%\\SunoPromptGenerator est là, c'est l'ancien qui est lu.
     """
     force = os.environ.get("SUNO_DATA_DIR")
     if force:
@@ -51,10 +87,13 @@ def dossier_donnees(racine: Path | None = None) -> Path:
         racine = dossier_programme()
     if (Path(racine) / "portable.flag").is_file():
         return Path(racine) / "user_data"
-    appdata = os.environ.get("APPDATA")
-    if appdata:
-        return Path(appdata) / NOM_APPLICATION
-    return Path.home() / "AppData" / "Roaming" / NOM_APPLICATION
+    nouveau = dossier_appdata(NOM_APPLICATION)
+    ancien = dossier_appdata(NOM_ANCIEN_DOSSIER)
+    if est_dossier_reel(nouveau):
+        return nouveau
+    if est_dossier_reel(ancien):
+        return ancien
+    return nouveau
 
 
 def dossier_prompts(racine: Path | None = None) -> Path:

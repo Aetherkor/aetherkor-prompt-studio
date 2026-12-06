@@ -5,11 +5,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from .. import __version__
 from ..providers.secrets import appliquer_env, lire_fichier_env
 from ..storage.chemins import dossier_donnees, dossier_programme
+from ..storage.migration import migrer_donnees
 from .fenetre import FenetrePrincipale
 from .icone import appliquer_icone
 
@@ -40,6 +41,7 @@ def _identite_windows() -> None:
 
 
 def lancer() -> int:
+    message = migrer_donnees()
     charger_environnement()
     _identite_windows()
     application = QApplication.instance() or QApplication(sys.argv)
@@ -50,4 +52,6 @@ def lancer() -> int:
     appliquer_icone(application)
     fenetre = FenetrePrincipale()
     fenetre.show()
+    if message:
+        QMessageBox.warning(fenetre, "Aetherkor Prompt Studio", message)
     return application.exec()
