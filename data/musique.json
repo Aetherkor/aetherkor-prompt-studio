@@ -1,0 +1,50 @@
+{
+  "tonalites": [
+    "Do",
+    "Do#",
+    "Ré",
+    "Ré#",
+    "Mi",
+    "Fa",
+    "Fa#",
+    "Sol",
+    "Sol#",
+    "La",
+    "La#",
+    "Si"
+  ],
+  "tonalite_autre": "Autre",
+  "modes": [
+    "Auto",
+    "Majeur",
+    "Mineur"
+  ],
+  "signatures": [
+    "Auto",
+    "4/4",
+    "3/4",
+    "6/8",
+    "2/4",
+    "12/8",
+    "5/4"
+  ],
+  "auto": "Auto",
+  "langue_autre": "Autre / Personnalisé",
+  "max_caracteres_style": 1000,
+  "cible_caracteres_style_min": 300,
+  "cible_caracteres_style_max": 500,
+  "longueurs": {
+    "Courte": {
+      "max_tokens": 1500,
+      "duree": "~2 min"
+    },
+    "Moyenne": {
+      "max_tokens": 4000,
+      "duree": "~3-4 min"
+    },
+    "Longue": {
+      "max_tokens": 12000,
+      "duree": "~6 min+"
+    }
+  }
+}

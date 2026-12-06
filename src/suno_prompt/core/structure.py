@@ -1,0 +1,683 @@
+"""Mise en forme de la structure, des balises Suno et du contexte musical."""
+
+from __future__ import annotations
+
+from .catalogues import (
+    auto,
+    nom_anglais_instrument,
+    variantes_de_nombre,
+    structure_catalogue,
+    tonalite_autre,
+)
+from .modeles import Section
+from .texte import cle_section, indication_anglaise_courte, mot_ouvre_une_section
+from .voix import mot_balise_voix
+
+
+def normaliser_structure(structure) -> list[Section]:
+    """Liste de sections. Vide ou None : on prend la structure par défaut."""
+    if not structure:
+        return [Section(nom=nom) for nom in structure_catalogue()["defaut"]]
+    sections = []
+    for item in structure:
+        if isinstance(item, Section):
+            sections.append(item)
+        else:
+            sections.append(Section.depuis(item))
+    return sections
+
+
+def construire_voix_section(section: Section) -> str:
+    parties = []
+    if section.voix:
+        parties.append(", ".join(section.voix))
+    if section.voix_libre:
+        parties.append(section.voix_libre)
+    return " + ".join(parties)
+
+
+def _chant_par(section: Section) -> str:
+    """Nom anglais du catalogue, le même que dans les balises prévues."""
+    catalogue = structure_catalogue()
+    tags_voix = catalogue["tags_voix"]
+    tags_timbre = catalogue["tags_timbre"]
+    parties = []
+    if section.voix:
+        noms = [
+            tags_voix.get(nom) or tags_timbre.get(nom) or nom
+            for nom in section.voix
+        ]
+        parties.append(", ".join(noms))
+    libre = (section.voix_libre or "").strip()
+    if libre:
+        parties.append(libre)
+    return " + ".join(parties)
+
+
+def morceau_sans_mots(projet) -> bool:
+    """Tout le morceau est chanté sans mots. L'instrumental pur reste à part."""
+    if getattr(projet, "instrumental", False):
+        return False
+    if getattr(projet, "voix_sans_paroles", False):
+        return True
+    structure = list(getattr(projet, "structure", None) or [])
+    return bool(structure) and all(section.paroles == "vocalises" for section in structure)
+
+
+def indices_vocalises(projet) -> set[int]:
+    """Sections sans mots dans une chanson qui a aussi des paroles."""
+    if getattr(projet, "instrumental", False) or morceau_sans_mots(projet):
+        return set()
+    return {
+        index
+        for index, section in enumerate(getattr(projet, "structure", None) or [])
+        if section.paroles == "vocalises"
+    }
+
+
+def construire_ligne_structure(structure, voix_sans_paroles: bool = False, projet=None) -> str:
+    """Ex. « [Verse] (4 lignes; rimes ABAB; intensité douce) ».
+
+    Une structure vide ne reçoit pas le gabarit chanson : l'IA choisit la forme.
+    """
+    if not structure:
+        return ""
+    resultats = []
+    for section in normaliser_structure(structure):
+        details = []
+        instrumentale = section.paroles == "instrumental"
+        if section.lignes and not instrumentale:
+            details.append(f"{section.lignes} lignes")
+        if section.rimes and not instrumentale:
+            details.append(f"rimes {section.rimes}")
+        if section.ambiance:
+            details.append(f"ambiance : {section.ambiance}")
+        interpretation = (section.interpretation or "").strip()
+        if interpretation:
+            details.append(f"interprétation : {interpretation}")
+        if section.intensite and section.intensite != "auto":
+            details.append(f"intensité {section.intensite}")
+        if section.vocal and section.vocal != "auto":
+            details.append(f"débit {section.vocal}")
+        if voix_sans_paroles or section.paroles == "vocalises":
+            details.append("voix sans paroles")
+        elif instrumentale:
+            details.append("instrumental (sans paroles)")
+        elif section.paroles == "paroles":
+            details.append("avec paroles")
+        if (section.langue or "").strip():
+            details.append(f"langue : {section.langue.strip()}")
+        if not instrumentale:
+            voix = _chant_par(section)
+            if voix:
+                details.append(f"chanté par : {voix}")
+            precision = precision_repliques(section, projet)
+            if precision:
+                details.append(precision)
+        if details:
+            resultats.append(f"[{section.nom}] ({'; '.join(details)})")
+        else:
+            resultats.append(f"[{section.nom}]")
+    return " - ".join(resultats)
+
+
+def construire_tags_section(section: Section) -> list[str]:
+    """Balises anglaises d'une section, sans doublon, dans l'ordre historique."""
+    catalogue = structure_catalogue()
+    tags_voix = catalogue["tags_voix"]
+    tags_timbre = catalogue["tags_timbre"]
+    tags_vocal = catalogue["tags_vocal"]
+    tags_intensite = catalogue["tags_intensite"]
+    tags: list[str] = []
+
+    def ajouter(tag: str) -> None:
+        if tag and tag not in tags:
+            tags.append(tag)
+
+    for voix in section.voix:
+        ajouter(tags_voix.get(voix, tags_timbre.get(voix, voix)))
+    for segment in (section.voix_libre or "").split(","):
+        libre = " ".join(segment.split())
+        if indication_anglaise_courte(libre):
+            ajouter(libre)
+    if section.vocal in tags_vocal:
+        ajouter(tags_vocal[section.vocal])
+    if section.intensite in tags_intensite:
+        ajouter(tags_intensite[section.intensite])
+    # L'ambiance et l'interprétation guident les paroles. Seule une indication
+    # courte, sûrement anglaise, peut devenir une balise. Le reste reste entre
+    # parenthèses : le modèle la traduit lui-même en une balise audible.
+    for indication in (section.ambiance, section.interpretation):
+        propre = " ".join((indication or "").split())
+        if indication_anglaise_courte(propre):
+            ajouter(propre)
+    return tags
+
+
+def _gestes() -> dict:
+    brut = structure_catalogue().get("gestes") or {}
+    return brut if isinstance(brut, dict) else {}
+
+
+def _geste_exact(texte: str) -> str:
+    """Le geste d'un libellé entier. Un morceau de phrase ne compte pas."""
+    propre = " ".join((texte or "").split()).casefold()
+    if not propre or propre == "auto":
+        return ""
+    gestes = _gestes()
+    for cle in ("voix", "vocal"):
+        table = gestes.get(cle) or {}
+        if not isinstance(table, dict):
+            continue
+        for nom, geste in table.items():
+            if " ".join(str(nom).split()).casefold() == propre and str(geste or "").strip():
+                return str(geste).strip()
+    return ""
+
+
+def _paires_opposees() -> list[tuple[str, str]]:
+    paires = []
+    for item in _gestes().get("opposes") or []:
+        if isinstance(item, (list, tuple)) and len(item) == 2:
+            gauche, droite = str(item[0]).strip(), str(item[1]).strip()
+            if gauche and droite:
+                paires.append((gauche, droite))
+    return paires
+
+
+def avertissement_section(section: Section | None) -> str:
+    """Avertissement court si une même voix réunit deux gestes incompatibles.
+
+    Le geste vient du catalogue, et seulement quand l'indication est exactement
+    ce libellé. Plusieurs voix citées, un ensemble, ou des répliques qui citent
+    plusieurs voix, peuvent faire des gestes différents. Le qui et les façons
+    d'une seule voix citée ne comptent pas comme plusieurs voix. Ne corrige
+    rien et n'appelle pas l'IA.
+    """
+    if section is None:
+        return ""
+    voix = [str(item) for item in (section.voix or []) if str(item).strip()]
+    citees = [str(item) for item in (getattr(section, "voix_citees", None) or []) if str(item).strip()]
+    repliques = getattr(section, "repliques", "une voix")
+    if any(_geste_exact(item) == "ensemble" for item in voix):
+        return ""
+    if repliques == "ensemble" or len(citees) > 1 or isinstance(repliques, dict):
+        return ""
+    if isinstance(repliques, list) and len(repliques) > 1:
+        return ""
+    trouves: dict[str, str] = {}
+
+    def noter(texte: str) -> None:
+        propre = " ".join((texte or "").split())
+        geste = _geste_exact(propre)
+        if geste and geste != "ensemble":
+            trouves.setdefault(geste, propre)
+
+    for item in voix:
+        noter(item)
+    noter(section.vocal or "")
+    noter(section.voix_libre or "")
+    for gauche, droite in _paires_opposees():
+        if gauche in trouves and droite in trouves and trouves[gauche] != trouves[droite]:
+            nom = section.nom or "Section"
+            return f"{nom} : {trouves[gauche]} et {trouves[droite]} se contredisent."
+    return ""
+
+
+def avertissements_structure(structure) -> list[str]:
+    notes: list[str] = []
+    for item in structure or []:
+        section = item if isinstance(item, Section) else Section.depuis(item)
+        note = avertissement_section(section)
+        if note and note not in notes:
+            notes.append(note)
+    return notes
+
+
+def _aiguilles_instrument(instrument: str) -> list[str]:
+    """Le nom du catalogue, sa forme anglaise, et le singulier ou le pluriel simple."""
+    nom = " ".join((instrument or "").split())
+    if len(nom) < 2:
+        return []
+    aiguilles = [nom.casefold()]
+    anglais = nom_anglais_instrument(nom)
+    if not anglais or anglais.casefold() == nom.casefold():
+        return aiguilles
+    for forme in (anglais, *variantes_de_nombre(anglais)):
+        plie = forme.casefold()
+        if len(plie) >= 2 and plie not in aiguilles:
+            aiguilles.append(plie)
+    return aiguilles
+
+
+def _cite_instrument(texte: str, aiguilles: list[str]) -> bool:
+    bas = (texte or "").casefold()
+    return any(aiguille in bas for aiguille in aiguilles)
+
+
+def citations_instrument(structure, instrument: str) -> dict[str, list[str]]:
+    """Sections qui citent l'instrument, dans l'ambiance et dans l'interprétation."""
+    aiguilles = _aiguilles_instrument(instrument)
+    cites = {"ambiance": [], "interpretation": []}
+    if not aiguilles:
+        return cites
+    for section in normaliser_structure(structure):
+        if _cite_instrument(section.ambiance, aiguilles):
+            cites["ambiance"].append(section.nom)
+        if _cite_instrument(section.interpretation, aiguilles):
+            cites["interpretation"].append(section.nom)
+    return cites
+
+
+def sections_qui_citent(structure, instrument: str) -> list[str]:
+    """Sections dont l'ambiance ou l'interprétation cite encore l'instrument."""
+    aiguilles = _aiguilles_instrument(instrument)
+    if not aiguilles:
+        return []
+    noms = []
+    for section in normaliser_structure(structure):
+        if (
+            _cite_instrument(section.ambiance, aiguilles)
+            or _cite_instrument(section.interpretation, aiguilles)
+        ):
+            noms.append(section.nom)
+    return noms
+
+
+def construire_ligne_tags(structure) -> str:
+    """Ex. « [Verse]: Female Vocal, Whisper, Soft »."""
+    if not structure:
+        return ""
+    lignes = []
+    for section in normaliser_structure(structure):
+        tags = construire_tags_section(section)
+        if tags:
+            lignes.append(f"[{section.nom}]: " + ", ".join(tags))
+    return "; ".join(lignes)
+
+
+def decrire_voix(types: list[str], timbres: list[str]) -> str:
+    """Format historique : « type : … ; timbre : … »."""
+    elements = []
+    if types:
+        elements.append("type : " + ", ".join(types))
+    if timbres:
+        elements.append("timbre : " + ", ".join(timbres))
+    return " ; ".join(elements)
+
+
+def _est_alternance(repliques) -> bool:
+    return (
+        isinstance(repliques, dict)
+        and str(repliques.get("mode") or "").strip() == "alterner"
+        and set(repliques) <= {"mode", "lignes"}
+    )
+
+
+def _reglage_inattendu(repliques) -> bool:
+    return isinstance(repliques, dict) and not _est_alternance(repliques)
+
+
+def _nombre_relique(valeur) -> int:
+    if valeur is None:
+        return 2
+    try:
+        nombre = int(valeur)
+    except (TypeError, ValueError):
+        return 2
+    if nombre < 1:
+        return 2
+    return nombre
+
+
+def _mot_lignes(nombre: int) -> str:
+    return "ligne" if nombre == 1 else "lignes"
+
+
+def _index_voix(projet) -> dict:
+    return {
+        voix.cle: voix
+        for voix in (getattr(projet, "voix", None) or [])
+        if getattr(voix, "cle", "")
+    }
+
+
+def mot_pour_citation(cle: str, projet) -> str:
+    """Balise ou nom de la carte. Une clé 1 ou 2 sans carte devient Voice N."""
+    voix = _index_voix(projet).get(cle)
+    if voix is not None:
+        return mot_balise_voix(voix)
+    if str(cle).strip() in {"1", "2"}:
+        return f"Voice {str(cle).strip()}"
+    return str(cle).strip()
+
+
+def _mots_cites(section, projet) -> list[str]:
+    mots = []
+    for cle in section.voix_citees or []:
+        mot = mot_pour_citation(cle, projet)
+        if mot and mot not in mots:
+            mots.append(mot)
+    return mots
+
+
+def section_porte_des_personnages(section, projet) -> bool:
+    """Vrai si les paroles doivent porter un personnage, pas seulement un type."""
+    if projet is None or getattr(section, "paroles", "") == "instrumental":
+        return False
+    repliques = section.repliques
+    if isinstance(repliques, list) or _est_alternance(repliques):
+        return True
+    if str(repliques or "").strip() == "ensemble":
+        return True
+    for cle in section.voix_citees or []:
+        voix = _index_voix(projet).get(cle)
+        if voix is None:
+            continue
+        if " ".join(str(voix.balise or "").split()) or " ".join(str(voix.nom or "").split()):
+            return True
+    return False
+
+
+def precision_repliques(section, projet) -> str:
+    """Le personnage ou le décompte, ajouté à côté du total de la section."""
+    if projet is None or not section_porte_des_personnages(section, projet):
+        return ""
+    if _reglage_inattendu(section.repliques):
+        return ""
+    repliques = section.repliques
+    mots = _mots_cites(section, projet)
+    if _est_alternance(repliques):
+        nombre = _nombre_relique(repliques.get("lignes", 2))
+        texte = f"alternance toutes les {nombre} {_mot_lignes(nombre)}"
+        if mots:
+            return "personnages : " + ", ".join(mots) + "; " + texte
+        return texte
+    if isinstance(repliques, list):
+        morceaux = []
+        for item in repliques:
+            if not isinstance(item, dict):
+                continue
+            cle = " ".join(str(item.get("voix") or "").split())
+            if not cle:
+                continue
+            nombre = _nombre_relique(item.get("lignes", 2))
+            morceaux.append(f"{mot_pour_citation(cle, projet)} ({nombre})")
+        if morceaux:
+            return "répliques : " + ", ".join(morceaux)
+        return ""
+    if str(repliques or "").strip() == "ensemble":
+        if mots:
+            return "personnages : " + ", ".join(mots) + "; répliques : ensemble"
+        return "répliques : ensemble"
+    if mots:
+        return "personnages : " + ", ".join(mots)
+    return ""
+
+
+def _marque_voix(nom_section: str, mot: str, premiere: bool) -> str:
+    """Le tag à écrire. Un nom de section ne s'écrit jamais seul sur une ligne."""
+    if premiere:
+        return f"[{nom_section}: {mot}]"
+    if mot_ouvre_une_section(mot):
+        return ""
+    return f"[{mot}]"
+
+
+def _forme_alternance(nom: str, section, projet) -> str:
+    mots = _mots_cites(section, projet)
+    if not mots:
+        return ""
+    nombre = _nombre_relique(section.repliques.get("lignes", 2))
+    mot_ligne = _mot_lignes(nombre)
+    morceaux = [f"[{nom}: {mots[0]}]", f"{nombre} {mot_ligne} chantées"]
+    for mot in mots[1:]:
+        marque = _marque_voix(nom, mot, False)
+        if marque:
+            morceaux.append(f"puis {marque}")
+            morceaux.append(f"puis {nombre} {mot_ligne} chantées")
+        else:
+            morceaux.append(
+                f"puis {nombre} {mot_ligne} chantées par {mot}, "
+                "ce mot restant dans le tag de section"
+            )
+    return ", ".join(morceaux) + f". Alternance toutes les {nombre} {mot_ligne}."
+
+
+def _forme_liste(nom: str, repliques, projet) -> str:
+    morceaux = []
+    premiere = True
+    for item in repliques:
+        if not isinstance(item, dict):
+            continue
+        cle = " ".join(str(item.get("voix") or "").split())
+        if not cle:
+            continue
+        mot = mot_pour_citation(cle, projet)
+        nombre = _nombre_relique(item.get("lignes", 2))
+        if premiere:
+            morceaux.append(f"[{nom}: {mot}] ({nombre} {_mot_lignes(nombre)})")
+            premiere = False
+            continue
+        marque = _marque_voix(nom, mot, False)
+        if marque:
+            morceaux.append(f"puis {marque} ({nombre} {_mot_lignes(nombre)})")
+        else:
+            morceaux.append(
+                f"puis {nombre} {_mot_lignes(nombre)} chantées par {mot}, "
+                "ce mot restant dans le tag de section"
+            )
+    return ", ".join(morceaux)
+
+
+def forme_balises_section(section, projet) -> str:
+    """La forme des tags de voix de cette section. Vide si le format actuel suffit."""
+    if projet is None or not section_porte_des_personnages(section, projet):
+        return ""
+    if _reglage_inattendu(section.repliques):
+        return ""
+    nom = section.nom
+    repliques = section.repliques
+    if isinstance(repliques, list):
+        return _forme_liste(nom, repliques, projet)
+    if _est_alternance(repliques):
+        return _forme_alternance(nom, section, projet)
+    mots = _mots_cites(section, projet)
+    if str(repliques or "").strip() == "ensemble":
+        if len(mots) >= 2:
+            return f"[{nom}: {' & '.join(mots)}]"
+        if len(mots) == 1:
+            return f"[{nom}: {mots[0]}]. Une seule voix est citée."
+        return ""
+    if mots:
+        return f"[{nom}: {mots[0]}]"
+    return ""
+
+
+PRINCIPE_VOIX_DANS_LA_BALISE = (
+    "Le mot du personnage choisi par l'utilisateur va dans la balise de voix : "
+    "après les deux-points du tag de section pour la première voix, "
+    "ou seul entre crochets quand la voix change. "
+    "Les lignes chantées ne contiennent que ce qu'on entend. "
+    "Les balises anglaises à côté disent comment on chante. "
+    "Un mot de voix qui est aussi un nom de section reste après les deux-points "
+    "du tag de section : il n'ouvre pas une ligne à lui seul."
+)
+
+
+def consigne_forme_voix(projet, sections=None) -> str:
+    """La forme à écrire. Vide tant qu'aucune section ne porte de personnage."""
+    vises = None
+    if sections:
+        vises = {cle_section(str(nom)) for nom in sections if cle_section(str(nom))}
+    lignes = []
+    a_decompte = False
+    for section in getattr(projet, "structure", None) or []:
+        if vises is not None and cle_section(section.nom) not in vises:
+            continue
+        forme = forme_balises_section(section, projet)
+        if not forme:
+            continue
+        precision = precision_repliques(section, projet)
+        if precision and precision not in forme:
+            forme = f"{forme} — {precision}"
+        lignes.append(forme)
+        if isinstance(section.repliques, list) or _est_alternance(section.repliques):
+            a_decompte = True
+    if not lignes:
+        return ""
+    texte = "Forme des voix dans les paroles :\n" + "".join(f"- {ligne}\n" for ligne in lignes)
+    texte += f"- {PRINCIPE_VOIX_DANS_LA_BALISE}\n"
+    if a_decompte:
+        texte += (
+            "- Le nombre de lignes de la section est le total. "
+            "Le décompte par voix s'ajoute : il dit qui chante combien de lignes.\n"
+        )
+    return texte
+
+
+def _contraste_de_section(section, projet) -> bool:
+    personnes = [
+        voix
+        for cle in (section.voix_citees or [])
+        if (voix := _index_voix(projet).get(cle)) is not None
+    ]
+    if len(personnes) < 2:
+        return False
+    quis = {" ".join(str(voix.qui or "").split()).casefold() for voix in personnes}
+    quis.discard("")
+    facons = {
+        tuple(" ".join(str(item).split()).casefold() for item in (voix.facon or []))
+        for voix in personnes
+    }
+    return len(quis) > 1 or len(facons) > 1
+
+
+def relation_des_voix(projet) -> str:
+    """La relation à nommer dans le style. Vide pour une seule voix."""
+    if projet is None or getattr(projet, "instrumental", False):
+        return ""
+    if not getattr(projet, "voix", None):
+        return ""
+    morceaux = []
+    contraste = False
+    for section in projet.structure or []:
+        if getattr(section, "paroles", "") == "instrumental":
+            continue
+        if not section_porte_des_personnages(section, projet):
+            continue
+        if _reglage_inattendu(section.repliques):
+            continue
+        repliques = section.repliques
+        if _est_alternance(repliques):
+            nombre = _nombre_relique(repliques.get("lignes", 2))
+            morceaux.append(
+                f"{section.nom} : alternance toutes les {nombre} {_mot_lignes(nombre)}"
+            )
+        elif isinstance(repliques, list) and repliques:
+            morceaux.append(f"{section.nom} : questions-réponses")
+        elif str(repliques or "").strip() == "ensemble":
+            morceaux.append(f"{section.nom} : ensemble")
+        if _contraste_de_section(section, projet):
+            contraste = True
+    if contraste:
+        morceaux.append("contraste")
+    return "; ".join(morceaux)
+
+
+def decrire_personnages(projet) -> str:
+    """Les cartes, puis le mode des sections qui n'est pas « une voix »."""
+    voix = getattr(projet, "voix", None) or []
+    if not voix:
+        return ""
+    mots = []
+    for personne in voix:
+        mot = mot_balise_voix(personne)
+        notes = []
+        qui = " ".join(str(personne.qui or "").split())
+        if qui:
+            notes.append(qui)
+        if personne.facon:
+            notes.append(", ".join(personne.facon))
+        mots.append(f"{mot} ({'; '.join(notes)})" if notes else mot)
+    texte = "personnages : " + ", ".join(mots)
+    precisions = []
+    for section in getattr(projet, "structure", None) or []:
+        precision = precision_repliques(section, projet)
+        if precision and not precision.startswith("personnages :"):
+            precisions.append(f"{section.nom} : {precision}")
+        elif precision.startswith("personnages :") and ";" in precision:
+            precisions.append(f"{section.nom} : {precision.split(';', 1)[1].strip()}")
+    if precisions:
+        texte += "; " + " ; ".join(precisions)
+    return texte
+
+
+def decrire_liste(valeurs) -> str:
+    return ", ".join(
+        str(valeur).strip() for valeur in (valeurs or []) if str(valeur).strip()
+    )
+
+
+def decrire_tempo(bpm, tempo_min, tempo_max, fourchette: bool) -> str:
+    if not bpm:
+        return ""
+    if fourchette and tempo_min and tempo_max:
+        return f"{int(tempo_min)}-{int(tempo_max)} BPM"
+    return f"{int(bpm)} BPM"
+
+
+def decrire_tonalite(tonalite: str, libre: str, mode: str) -> str:
+    """« Do mineur », ou la saisie libre si la tonalité est « Autre ».
+
+    Comme dans l'ancienne application, le mode n'est pas ajouté à une tonalité libre.
+    """
+    if tonalite == tonalite_autre():
+        return (libre or "").strip()
+    if tonalite and tonalite != auto():
+        description = tonalite
+        if mode and mode != auto():
+            description += " " + mode.lower()
+        return description
+    return ""
+
+
+def construire_contexte_musical(voix, instruments, tempo, tonalite_desc, signature) -> str:
+    parties = []
+    if voix:
+        parties.append(f"voix : {voix}")
+    if instruments:
+        parties.append(f"instruments : {instruments}")
+    if tempo:
+        parties.append(f"tempo : {tempo}")
+    if tonalite_desc:
+        parties.append(f"tonalité : {tonalite_desc}")
+    if signature and signature != auto():
+        parties.append(f"signature : {signature}")
+    return "; ".join(parties)
+
+
+def paroles_instrumentales(structure) -> str:
+    sections = normaliser_structure(structure)
+    return "\n".join(f"[{section.nom}]" for section in sections)
+
+
+def contexte_du_projet(projet) -> str:
+    voix = ""
+    if not projet.instrumental:
+        voix = decrire_voix(projet.voix_types, projet.voix_timbres)
+        personnages = decrire_personnages(projet)
+        if personnages:
+            voix = f"{voix}; {personnages}" if voix else personnages
+    return construire_contexte_musical(
+        voix,
+        decrire_liste(projet.instruments),
+        decrire_tempo(
+            projet.tempo_bpm,
+            projet.tempo_min,
+            projet.tempo_max,
+            projet.utiliser_fourchette_tempo,
+        ),
+        decrire_tonalite(projet.tonalite, projet.tonalite_libre, projet.mode_musical),
+        projet.signature_rythmique,
+    )

@@ -1,0 +1,61 @@
+{
+  "DeepSeek": {
+    "env": "DEEPSEEK_API_KEY",
+    "base_url": "https://api.deepseek.com",
+    "modele": "deepseek-v4-pro",
+    "desactiver_thinking": true,
+    "prix_prompt": 0.66,
+    "prix_completion": 1.98,
+    "tarifs_mis_a_jour": "2026-11-19",
+    "api": "chat",
+    "note_prix": "Tarif hors heure de pointe (off-peak). En heure de pointe, le prix est doublé."
+  },
+  "OpenAI": {
+    "env": "OPENAI_API_KEY",
+    "base_url": null,
+    "modele": "gpt-4o-mini",
+    "desactiver_thinking": false,
+    "prix_prompt": 0.15,
+    "prix_completion": 0.6,
+    "tarifs_mis_a_jour": "2026-11-19",
+    "api": "chat",
+    "note_prix": ""
+  },
+  "Groq": {
+    "env": "GROQ_API_KEY",
+    "base_url": "https://api.groq.com/openai/v1",
+    "modele": "llama-3.3-70b-versatile",
+    "desactiver_thinking": false,
+    "prix_prompt": 0.59,
+    "prix_completion": 0.79,
+    "tarifs_mis_a_jour": "2026-11-19",
+    "api": "chat",
+    "note_prix": ""
+  },
+  "OpenRouter": {
+    "env": "OPENROUTER_API_KEY",
+    "base_url": "https://openrouter.ai/api/v1",
+    "modele": "meta-llama/llama-3.3-70b-instruct",
+    "desactiver_thinking": false,
+    "prix_prompt": 0.1,
+    "prix_completion": 0.32,
+    "tarifs_mis_a_jour": "2026-11-19",
+    "api": "chat",
+    "note_prix": ""
+  },
+  "xAI": {
+    "env": "XAI_API_KEY",
+    "base_url": "https://api.x.ai/v1",
+    "modele": "grok-4.7",
+    "desactiver_thinking": false,
+    "raisonnement": "low",
+    "prix_prompt": 2.0,
+    "prix_completion": 6.0,
+    "tarifs_mis_a_jour": "2026-11-19",
+    "api": "responses",
+    "store": false,
+    "temperature_max": 1.0,
+    "timeout_secondes": 180,
+    "note_prix": "Tarif grok-4.7 pour un prompt de moins de 200 000 tokens. Au-delà, le prix double (4 $ et 12 $ par million). Les tokens de raisonnement sont comptés avec la sortie. Le raisonnement ne peut pas être désactivé : il est réglé sur « low »."
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "Doux / aériens": [
+    "Douce / soft",
+    "Éthérée / airy",
+    "Breathy",
+    "Whispery",
+    "Mélodieuse",
+    "Cristalline",
+    "Veloutée / smooth",
+    "Chaleureuse / warm",
+    "Intime / intimate",
+    "Lumineuse / bright",
+    "Claire",
+    "Suave",
+    "Ronde",
+    "Aiguë / high"
+  ],
+  "Puissants / brillants": [
+    "Puissante / powerful",
+    "Soulful",
+    "Agressive",
+    "Vibrato",
+    "Brillante"
+  ],
+  "Sombres / rugueux": [
+    "Rauque / raspy",
+    "Grave / deep",
+    "Sombre / dark",
+    "Nasale",
+    "Voilée",
+    "Enrouée",
+    "Grainée",
+    "Métallique"
+  ],
+  "Expressifs / autres": [
+    "Sensuelle / sultry",
+    "Androgyne",
+    "Crooner",
+    "Théâtrale"
+  ]
+}

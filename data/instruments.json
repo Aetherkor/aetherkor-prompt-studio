@@ -1,0 +1,456 @@
+{
+  "Guitares": [
+    {
+      "nom": "Guitare électrique",
+      "anglais": "electric guitar"
+    },
+    {
+      "nom": "Guitare acoustique",
+      "anglais": "acoustic guitar"
+    },
+    {
+      "nom": "Guitare classique",
+      "anglais": "classical guitar"
+    },
+    {
+      "nom": "Slide guitar",
+      "anglais": "slide guitar"
+    },
+    {
+      "nom": "Guitare nylon",
+      "anglais": "nylon guitar"
+    },
+    {
+      "nom": "Guitare 12 cordes",
+      "anglais": "12-string guitar"
+    },
+    {
+      "nom": "Ukulélé",
+      "anglais": "ukulele"
+    },
+    {
+      "nom": "Pedal steel guitar",
+      "anglais": "pedal steel guitar"
+    },
+    {
+      "nom": "Dobro",
+      "anglais": "dobro"
+    }
+  ],
+  "Basses": [
+    {
+      "nom": "Basse électrique",
+      "anglais": "electric bass"
+    },
+    {
+      "nom": "Basse synthé",
+      "anglais": "synth bass"
+    },
+    {
+      "nom": "Basse fretless",
+      "anglais": "fretless bass"
+    }
+  ],
+  "Batterie / Percussions": [
+    {
+      "nom": "Batterie acoustique",
+      "anglais": "acoustic drums"
+    },
+    {
+      "nom": "Batterie électronique",
+      "anglais": "electronic drums"
+    },
+    {
+      "nom": "808",
+      "anglais": "808"
+    },
+    {
+      "nom": "909",
+      "anglais": "909"
+    },
+    {
+      "nom": "Cajon",
+      "anglais": "cajon"
+    },
+    {
+      "nom": "Percussions latines",
+      "anglais": "latin percussion"
+    },
+    {
+      "nom": "Taiko",
+      "anglais": "taiko"
+    },
+    {
+      "nom": "Congas",
+      "anglais": "congas"
+    },
+    {
+      "nom": "Tambourin",
+      "anglais": "tambourine"
+    },
+    {
+      "nom": "Shaker",
+      "anglais": "shaker"
+    },
+    {
+      "nom": "Djembe",
+      "anglais": "djembe"
+    },
+    {
+      "nom": "Bongos",
+      "anglais": "bongos"
+    },
+    {
+      "nom": "Tabla",
+      "anglais": "tabla"
+    },
+    {
+      "nom": "Kalimba",
+      "anglais": "kalimba"
+    },
+    {
+      "nom": "Steel drum",
+      "anglais": "steel drum"
+    },
+    {
+      "nom": "Timbales",
+      "anglais": "timbales"
+    },
+    {
+      "nom": "Gong",
+      "anglais": "gong"
+    },
+    {
+      "nom": "Darbouka",
+      "anglais": "darbuka"
+    },
+    {
+      "nom": "Handpan",
+      "anglais": "handpan"
+    },
+    {
+      "nom": "Bodhrán",
+      "anglais": "bodhran"
+    }
+  ],
+  "Claviers / Pianos": [
+    {
+      "nom": "Piano",
+      "anglais": "piano"
+    },
+    {
+      "nom": "Piano électrique",
+      "anglais": "electric piano"
+    },
+    {
+      "nom": "Rhodes",
+      "anglais": "rhodes"
+    },
+    {
+      "nom": "Orgue",
+      "anglais": "organ"
+    },
+    {
+      "nom": "Hammond",
+      "anglais": "hammond"
+    },
+    {
+      "nom": "Clavinet",
+      "anglais": "clavinet"
+    },
+    {
+      "nom": "Synthé analogique",
+      "anglais": "analog synth"
+    },
+    {
+      "nom": "Synthé digital",
+      "anglais": "digital synth"
+    },
+    {
+      "nom": "Clavecin",
+      "anglais": "harpsichord"
+    },
+    {
+      "nom": "Accordéon",
+      "anglais": "accordion"
+    },
+    {
+      "nom": "Vibraphone",
+      "anglais": "vibraphone"
+    },
+    {
+      "nom": "Célesta",
+      "anglais": "celesta"
+    }
+  ],
+  "Cordes": [
+    {
+      "nom": "Violon",
+      "anglais": "violin"
+    },
+    {
+      "nom": "Alto (violon alto)",
+      "anglais": "viola"
+    },
+    {
+      "nom": "Violoncelle",
+      "anglais": "cello"
+    },
+    {
+      "nom": "Contrebasse",
+      "anglais": "upright bass"
+    },
+    {
+      "nom": "Quatuor à cordes",
+      "anglais": "string quartet"
+    },
+    {
+      "nom": "Harpe",
+      "anglais": "harp"
+    },
+    {
+      "nom": "Oud",
+      "anglais": "oud"
+    },
+    {
+      "nom": "Bouzouki",
+      "anglais": "bouzouki"
+    },
+    {
+      "nom": "Erhu",
+      "anglais": "erhu"
+    },
+    {
+      "nom": "Pipa",
+      "anglais": "pipa"
+    },
+    {
+      "nom": "Vielle à roue",
+      "anglais": "hurdy-gurdy"
+    },
+    {
+      "nom": "Balalaïka",
+      "anglais": "balalaika"
+    },
+    {
+      "nom": "Charango",
+      "anglais": "charango"
+    },
+    {
+      "nom": "Guzheng",
+      "anglais": "guzheng"
+    },
+    {
+      "nom": "Kora",
+      "anglais": "kora"
+    },
+    {
+      "nom": "Shamisen",
+      "anglais": "shamisen"
+    }
+  ],
+  "Cuivres": [
+    {
+      "nom": "Trompette",
+      "anglais": "trumpet"
+    },
+    {
+      "nom": "Saxophone",
+      "anglais": "saxophone"
+    },
+    {
+      "nom": "Trombone",
+      "anglais": "trombone"
+    },
+    {
+      "nom": "Cor",
+      "anglais": "french horn"
+    },
+    {
+      "nom": "Tuba",
+      "anglais": "tuba"
+    },
+    {
+      "nom": "Bugle",
+      "anglais": "bugle"
+    }
+  ],
+  "Bois": [
+    {
+      "nom": "Flûte",
+      "anglais": "flute"
+    },
+    {
+      "nom": "Clarinette",
+      "anglais": "clarinet"
+    },
+    {
+      "nom": "Hautbois",
+      "anglais": "oboe"
+    },
+    {
+      "nom": "Basson",
+      "anglais": "bassoon"
+    },
+    {
+      "nom": "Flûte traversière",
+      "anglais": "concert flute"
+    },
+    {
+      "nom": "Flûte de pan",
+      "anglais": "pan flute"
+    },
+    {
+      "nom": "Tin whistle",
+      "anglais": "tin whistle"
+    },
+    {
+      "nom": "Ney",
+      "anglais": "ney"
+    },
+    {
+      "nom": "Duduk",
+      "anglais": "duduk"
+    },
+    {
+      "nom": "Didgeridoo",
+      "anglais": "didgeridoo"
+    },
+    {
+      "nom": "Cornemuse",
+      "anglais": "bagpipes"
+    },
+    {
+      "nom": "Shakuhachi",
+      "anglais": "shakuhachi"
+    }
+  ],
+  "Électronique": [
+    {
+      "nom": "Pads",
+      "anglais": "pads"
+    },
+    {
+      "nom": "Leads",
+      "anglais": "leads"
+    },
+    {
+      "nom": "Arpégiateurs",
+      "anglais": "arpeggiators"
+    },
+    {
+      "nom": "FX",
+      "anglais": "fx"
+    },
+    {
+      "nom": "Vocoder",
+      "anglais": "vocoder"
+    },
+    {
+      "nom": "Thérémine",
+      "anglais": "theremin"
+    },
+    {
+      "nom": "Mellotron",
+      "anglais": "mellotron"
+    },
+    {
+      "nom": "Modular synth",
+      "anglais": "modular synth"
+    },
+    {
+      "nom": "Kick",
+      "anglais": "kick"
+    },
+    {
+      "nom": "Screech",
+      "anglais": "screech"
+    },
+    {
+      "nom": "Supersaw",
+      "anglais": "supersaw"
+    },
+    {
+      "nom": "Hoover",
+      "anglais": "hoover"
+    },
+    {
+      "nom": "Sub-bass",
+      "anglais": "sub-bass"
+    },
+    {
+      "nom": "Reverse bass",
+      "anglais": "reverse bass"
+    },
+    {
+      "nom": "Acid 303",
+      "anglais": "acid 303"
+    },
+    {
+      "nom": "Riser",
+      "anglais": "riser"
+    },
+    {
+      "nom": "Impact",
+      "anglais": "impact"
+    },
+    {
+      "nom": "Vocal chops",
+      "anglais": "vocal chops"
+    },
+    {
+      "nom": "Platines",
+      "anglais": "turntables"
+    },
+    {
+      "nom": "Scratch",
+      "anglais": "scratch"
+    }
+  ],
+  "Autres": [
+    {
+      "nom": "Harmonica",
+      "anglais": "harmonica"
+    },
+    {
+      "nom": "Banjo",
+      "anglais": "banjo"
+    },
+    {
+      "nom": "Mandoline",
+      "anglais": "mandolin"
+    },
+    {
+      "nom": "Koto",
+      "anglais": "koto"
+    },
+    {
+      "nom": "Sitar",
+      "anglais": "sitar"
+    },
+    {
+      "nom": "Marimba",
+      "anglais": "marimba"
+    },
+    {
+      "nom": "Xylophone",
+      "anglais": "xylophone"
+    },
+    {
+      "nom": "Glockenspiel",
+      "anglais": "glockenspiel"
+    },
+    {
+      "nom": "Clochettes",
+      "anglais": "sleigh bells"
+    },
+    {
+      "nom": "Bandonéon",
+      "anglais": "bandoneon"
+    },
+    {
+      "nom": "Orchestre complet",
+      "anglais": "full orchestra"
+    }
+  ]
+}

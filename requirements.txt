@@ -1,0 +1,4 @@
+openai>=1.40
+python-dotenv>=1.0
+keyring>=25
+PySide6>=6.6

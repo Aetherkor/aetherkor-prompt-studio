@@ -1,0 +1,39 @@
+{
+  "Registres / voix classiques": [
+    "Soprano",
+    "Mezzo-soprano",
+    "Alto",
+    "Ténor",
+    "Baryton",
+    "Basse",
+    "Contre-ténor",
+    "Falsetto",
+    "Voix de tête",
+    "Voix lyrique / d'opéra"
+  ],
+  "Genres & âges": [
+    "Femme",
+    "Homme",
+    "Enfant",
+    "Adolescent"
+  ],
+  "Ensembles": [
+    "Duo",
+    "Trio",
+    "Choeur / Chorale"
+  ],
+  "Styles d'interprétation": [
+    "Rap",
+    "Spoken word",
+    "Voix parlée",
+    "Voix chuchotée",
+    "Scream",
+    "Growl",
+    "Voix robotique / vocoder",
+    "Belt (belting)",
+    "Vocal fry",
+    "Beatbox",
+    "Scat",
+    "Yodel"
+  ]
+}

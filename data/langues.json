@@ -1,0 +1,34 @@
+{
+  "Europe occidentale": [
+    "Français",
+    "Anglais",
+    "Espagnol",
+    "Italien",
+    "Allemand",
+    "Portugais",
+    "Néerlandais",
+    "Suédois",
+    "Norvégien"
+  ],
+  "Europe orientale & balkanique": [
+    "Russe",
+    "Polonais",
+    "Tchèque",
+    "Roumain",
+    "Ukrainien",
+    "Grec"
+  ],
+  "Asie": [
+    "Japonais",
+    "Coréen",
+    "Chinois",
+    "Hindi",
+    "Thaï",
+    "Vietnamien",
+    "Indonésien"
+  ],
+  "Moyen-Orient & Afrique": [
+    "Arabe",
+    "Turc"
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "voix": {
+    "Rap / spoken word": "Rap",
+    "Voix chuchotée / parlée": "Voix parlée",
+    "Scream / growl": "Scream",
+    "Duo (homme + femme)": "Duo"
+  },
+  "styles": {
+    "Cinématic": "Cinematic"
+  },
+  "instruments": {
+    "Alto": "Alto (violon alto)",
+    "Upright bass": "Contrebasse"
+  },
+  "ambigus": [
+    {
+      "mot": "Basse",
+      "message": "« Basse » est à la fois une voix et un instrument. Pour n'en exclure qu'un, écris « Basse (voix) » ou « Basse électrique ».",
+      "voix_precise": "Basse (voix)",
+      "formes_voix": ["bass voice", "bass vocal"],
+      "formes_instrument": ["bass"]
+    },
+    {
+      "mot": "Alto",
+      "message": "« Alto » est à la fois une voix et un instrument. Pour n'en exclure qu'un, écris « Alto (voix) » ou « Alto (violon alto) ».",
+      "voix_precise": "Alto (voix)",
+      "formes_voix": ["alto voice", "alto vocal"],
+      "formes_instrument": ["viola"]
+    }
+  ]
+}

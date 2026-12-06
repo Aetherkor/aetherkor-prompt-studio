@@ -1,0 +1,894 @@
+{
+  "Pop": [
+    {
+      "nom": "Pop",
+      "anglais": "Pop"
+    },
+    {
+      "nom": "Synth-pop",
+      "anglais": "Synth-pop"
+    },
+    {
+      "nom": "Dance pop",
+      "anglais": "Dance pop"
+    },
+    {
+      "nom": "Electropop",
+      "anglais": "Electropop"
+    },
+    {
+      "nom": "Indie pop",
+      "anglais": "Indie pop"
+    },
+    {
+      "nom": "K-pop",
+      "anglais": "K-pop"
+    },
+    {
+      "nom": "J-pop",
+      "anglais": "J-pop"
+    },
+    {
+      "nom": "Teen pop",
+      "anglais": "Teen pop"
+    },
+    {
+      "nom": "Pop rock",
+      "anglais": "Pop rock"
+    },
+    {
+      "nom": "Dream pop",
+      "anglais": "Dream pop"
+    },
+    {
+      "nom": "Bedroom pop",
+      "anglais": "Bedroom pop"
+    },
+    {
+      "nom": "Bubblegum pop",
+      "anglais": "Bubblegum pop"
+    },
+    {
+      "nom": "Art pop",
+      "anglais": "Art pop"
+    },
+    {
+      "nom": "Hyperpop",
+      "anglais": "Hyperpop"
+    }
+  ],
+  "Rock": [
+    {
+      "nom": "Rock",
+      "anglais": "Rock"
+    },
+    {
+      "nom": "Alternative rock",
+      "anglais": "Alternative rock"
+    },
+    {
+      "nom": "Indie rock",
+      "anglais": "Indie rock"
+    },
+    {
+      "nom": "Hard rock",
+      "anglais": "Hard rock"
+    },
+    {
+      "nom": "Punk rock",
+      "anglais": "Punk rock"
+    },
+    {
+      "nom": "Pop punk",
+      "anglais": "Pop punk"
+    },
+    {
+      "nom": "Post-punk",
+      "anglais": "Post-punk"
+    },
+    {
+      "nom": "Grunge",
+      "anglais": "Grunge"
+    },
+    {
+      "nom": "Garage rock",
+      "anglais": "Garage rock"
+    },
+    {
+      "nom": "Psychedelic rock",
+      "anglais": "Psychedelic rock"
+    },
+    {
+      "nom": "Progressive rock",
+      "anglais": "Progressive rock"
+    },
+    {
+      "nom": "Blues rock",
+      "anglais": "Blues rock"
+    },
+    {
+      "nom": "Glam rock",
+      "anglais": "Glam rock"
+    },
+    {
+      "nom": "Surf rock",
+      "anglais": "Surf rock"
+    },
+    {
+      "nom": "Math rock",
+      "anglais": "Math rock"
+    },
+    {
+      "nom": "Krautrock",
+      "anglais": "Krautrock"
+    },
+    {
+      "nom": "Post-rock",
+      "anglais": "Post-rock"
+    },
+    {
+      "nom": "Shoegaze",
+      "anglais": "Shoegaze"
+    },
+    {
+      "nom": "Emo",
+      "anglais": "Emo"
+    },
+    {
+      "nom": "Indie",
+      "anglais": "Indie"
+    },
+    {
+      "nom": "Alternative",
+      "anglais": "Alternative"
+    },
+    {
+      "nom": "New wave",
+      "anglais": "New wave"
+    },
+    {
+      "nom": "Ska punk",
+      "anglais": "ska punk"
+    },
+    {
+      "nom": "Hardcore punk",
+      "anglais": "hardcore punk"
+    }
+  ],
+  "Hip-hop / Rap": [
+    {
+      "nom": "Hip-hop",
+      "anglais": "Hip-hop"
+    },
+    {
+      "nom": "Rap",
+      "anglais": "Rap"
+    },
+    {
+      "nom": "Trap",
+      "anglais": "Trap"
+    },
+    {
+      "nom": "Boom bap",
+      "anglais": "Boom bap"
+    },
+    {
+      "nom": "Drill",
+      "anglais": "Drill"
+    },
+    {
+      "nom": "UK drill",
+      "anglais": "UK drill"
+    },
+    {
+      "nom": "Lo-fi hip hop",
+      "anglais": "Lo-fi hip hop"
+    },
+    {
+      "nom": "French rap",
+      "anglais": "French rap"
+    },
+    {
+      "nom": "Gangsta rap",
+      "anglais": "Gangsta rap"
+    },
+    {
+      "nom": "Conscious rap",
+      "anglais": "Conscious rap"
+    },
+    {
+      "nom": "Cloud rap",
+      "anglais": "Cloud rap"
+    },
+    {
+      "nom": "Emo rap",
+      "anglais": "Emo rap"
+    },
+    {
+      "nom": "Rage rap",
+      "anglais": "Rage rap"
+    },
+    {
+      "nom": "G-funk",
+      "anglais": "G-funk"
+    },
+    {
+      "nom": "Trap metal",
+      "anglais": "Trap metal"
+    },
+    {
+      "nom": "Phonk",
+      "anglais": "Phonk"
+    },
+    {
+      "nom": "Grime",
+      "anglais": "Grime"
+    }
+  ],
+  "Électronique": [
+    {
+      "nom": "Électronique",
+      "anglais": "electronic"
+    },
+    {
+      "nom": "House",
+      "anglais": "House"
+    },
+    {
+      "nom": "Deep house",
+      "anglais": "Deep house"
+    },
+    {
+      "nom": "Tech house",
+      "anglais": "Tech house"
+    },
+    {
+      "nom": "Techno",
+      "anglais": "Techno"
+    },
+    {
+      "nom": "Trance",
+      "anglais": "Trance"
+    },
+    {
+      "nom": "Drum and bass",
+      "anglais": "Drum and bass"
+    },
+    {
+      "nom": "Dubstep",
+      "anglais": "Dubstep"
+    },
+    {
+      "nom": "Ambient",
+      "anglais": "Ambient"
+    },
+    {
+      "nom": "Synthwave",
+      "anglais": "Synthwave"
+    },
+    {
+      "nom": "Cyberpunk",
+      "anglais": "Cyberpunk"
+    },
+    {
+      "nom": "Vaporwave",
+      "anglais": "Vaporwave"
+    },
+    {
+      "nom": "Future bass",
+      "anglais": "Future bass"
+    },
+    {
+      "nom": "Garage",
+      "anglais": "Garage"
+    },
+    {
+      "nom": "UK garage",
+      "anglais": "UK garage"
+    },
+    {
+      "nom": "Breakbeat",
+      "anglais": "Breakbeat"
+    },
+    {
+      "nom": "Electro",
+      "anglais": "Electro"
+    },
+    {
+      "nom": "IDM",
+      "anglais": "IDM"
+    },
+    {
+      "nom": "Downtempo",
+      "anglais": "Downtempo"
+    },
+    {
+      "nom": "Chillout",
+      "anglais": "Chillout"
+    },
+    {
+      "nom": "Tropical house",
+      "anglais": "Tropical house"
+    },
+    {
+      "nom": "Future house",
+      "anglais": "Future house"
+    },
+    {
+      "nom": "Progressive house",
+      "anglais": "Progressive house"
+    },
+    {
+      "nom": "Slap house",
+      "anglais": "Slap house"
+    },
+    {
+      "nom": "Afro-house",
+      "anglais": "Afro-house"
+    },
+    {
+      "nom": "Eurodance",
+      "anglais": "Eurodance"
+    },
+    {
+      "nom": "Eurobeat",
+      "anglais": "Eurobeat"
+    },
+    {
+      "nom": "Italo disco",
+      "anglais": "Italo disco"
+    },
+    {
+      "nom": "Nu disco",
+      "anglais": "Nu disco"
+    },
+    {
+      "nom": "Future funk",
+      "anglais": "Future funk"
+    },
+    {
+      "nom": "Chiptune",
+      "anglais": "Chiptune"
+    },
+    {
+      "nom": "Lo-fi",
+      "anglais": "Lo-fi"
+    },
+    {
+      "nom": "Chill",
+      "anglais": "Chill"
+    },
+    {
+      "nom": "Dark ambient",
+      "anglais": "Dark ambient"
+    },
+    {
+      "nom": "Trip hop",
+      "anglais": "Trip hop"
+    },
+    {
+      "nom": "Disco",
+      "anglais": "Disco"
+    },
+    {
+      "nom": "Dub",
+      "anglais": "Dub"
+    },
+    {
+      "nom": "Jungle",
+      "anglais": "Jungle"
+    },
+    {
+      "nom": "Darkwave",
+      "anglais": "darkwave"
+    },
+    {
+      "nom": "Psytrance",
+      "anglais": "psytrance"
+    }
+  ],
+  "Hard music / Hardstyle": [
+    {
+      "nom": "Hardstyle",
+      "anglais": "Hardstyle"
+    },
+    {
+      "nom": "Rawstyle",
+      "anglais": "Rawstyle"
+    },
+    {
+      "nom": "Euphoric hardstyle",
+      "anglais": "Euphoric hardstyle"
+    },
+    {
+      "nom": "Early hardstyle",
+      "anglais": "Early hardstyle"
+    },
+    {
+      "nom": "Hardcore",
+      "anglais": "Hardcore"
+    },
+    {
+      "nom": "Frenchcore",
+      "anglais": "Frenchcore"
+    },
+    {
+      "nom": "UK hardcore",
+      "anglais": "UK hardcore"
+    },
+    {
+      "nom": "Happy hardcore",
+      "anglais": "Happy hardcore"
+    },
+    {
+      "nom": "Gabber",
+      "anglais": "Gabber"
+    },
+    {
+      "nom": "Mainstream hardcore",
+      "anglais": "Mainstream hardcore"
+    },
+    {
+      "nom": "Millennium hardcore",
+      "anglais": "Millennium hardcore"
+    },
+    {
+      "nom": "Industrial hardcore",
+      "anglais": "Industrial hardcore"
+    },
+    {
+      "nom": "Speedcore",
+      "anglais": "Speedcore"
+    },
+    {
+      "nom": "Terror",
+      "anglais": "Terror"
+    },
+    {
+      "nom": "Uptempo",
+      "anglais": "Uptempo"
+    },
+    {
+      "nom": "Hard techno",
+      "anglais": "Hard techno"
+    },
+    {
+      "nom": "Hard trance",
+      "anglais": "Hard trance"
+    },
+    {
+      "nom": "Schranz",
+      "anglais": "Schranz"
+    },
+    {
+      "nom": "Jumpstyle",
+      "anglais": "Jumpstyle"
+    },
+    {
+      "nom": "Makina",
+      "anglais": "Makina"
+    },
+    {
+      "nom": "Freeform hardcore",
+      "anglais": "Freeform hardcore"
+    },
+    {
+      "nom": "Doomcore",
+      "anglais": "Doomcore"
+    }
+  ],
+  "R&B / Soul": [
+    {
+      "nom": "R&B",
+      "anglais": "R&B"
+    },
+    {
+      "nom": "Soul",
+      "anglais": "Soul"
+    },
+    {
+      "nom": "Neo soul",
+      "anglais": "Neo soul"
+    },
+    {
+      "nom": "Funk",
+      "anglais": "Funk"
+    },
+    {
+      "nom": "Contemporary R&B",
+      "anglais": "Contemporary R&B"
+    },
+    {
+      "nom": "Motown",
+      "anglais": "Motown"
+    },
+    {
+      "nom": "Quiet storm",
+      "anglais": "Quiet storm"
+    },
+    {
+      "nom": "Gospel",
+      "anglais": "Gospel"
+    }
+  ],
+  "Jazz / Blues": [
+    {
+      "nom": "Jazz",
+      "anglais": "Jazz"
+    },
+    {
+      "nom": "Smooth jazz",
+      "anglais": "Smooth jazz"
+    },
+    {
+      "nom": "Bebop",
+      "anglais": "Bebop"
+    },
+    {
+      "nom": "Swing",
+      "anglais": "Swing"
+    },
+    {
+      "nom": "Blues",
+      "anglais": "Blues"
+    },
+    {
+      "nom": "Delta blues",
+      "anglais": "Delta blues"
+    },
+    {
+      "nom": "Jazz fusion",
+      "anglais": "Jazz fusion"
+    },
+    {
+      "nom": "Acid jazz",
+      "anglais": "Acid jazz"
+    },
+    {
+      "nom": "Nu jazz",
+      "anglais": "Nu jazz"
+    },
+    {
+      "nom": "Bossa nova",
+      "anglais": "Bossa nova"
+    },
+    {
+      "nom": "Big band",
+      "anglais": "big band"
+    },
+    {
+      "nom": "Jazz manouche",
+      "anglais": "gypsy jazz"
+    }
+  ],
+  "Folk / Country / Acoustique": [
+    {
+      "nom": "Folk",
+      "anglais": "Folk"
+    },
+    {
+      "nom": "Indie folk",
+      "anglais": "Indie folk"
+    },
+    {
+      "nom": "Country",
+      "anglais": "Country"
+    },
+    {
+      "nom": "Americana",
+      "anglais": "Americana"
+    },
+    {
+      "nom": "Bluegrass",
+      "anglais": "Bluegrass"
+    },
+    {
+      "nom": "Acoustique",
+      "anglais": "acoustic"
+    },
+    {
+      "nom": "Singer-songwriter",
+      "anglais": "Singer-songwriter"
+    },
+    {
+      "nom": "Folk rock",
+      "anglais": "Folk rock"
+    },
+    {
+      "nom": "Sea shanty",
+      "anglais": "sea shanty"
+    }
+  ],
+  "Classique / Orchestral / Cinématique": [
+    {
+      "nom": "Classique",
+      "anglais": "classical"
+    },
+    {
+      "nom": "Orchestral",
+      "anglais": "Orchestral"
+    },
+    {
+      "nom": "Cinematic",
+      "anglais": "cinematic"
+    },
+    {
+      "nom": "Musique de film",
+      "anglais": "film score"
+    },
+    {
+      "nom": "Épique",
+      "anglais": "epic"
+    },
+    {
+      "nom": "Piano solo",
+      "anglais": "Piano solo"
+    },
+    {
+      "nom": "Opéra",
+      "anglais": "opera"
+    },
+    {
+      "nom": "Baroque",
+      "anglais": "Baroque"
+    },
+    {
+      "nom": "Choral",
+      "anglais": "Choral"
+    },
+    {
+      "nom": "Ambient orchestral",
+      "anglais": "Ambient orchestral"
+    },
+    {
+      "nom": "Médiéval",
+      "anglais": "medieval"
+    },
+    {
+      "nom": "A cappella",
+      "anglais": "acappella"
+    },
+    {
+      "nom": "Néo-classique",
+      "anglais": "neo-classical"
+    },
+    {
+      "nom": "Minimalisme",
+      "anglais": "minimalism"
+    }
+  ],
+  "Metal": [
+    {
+      "nom": "Metal",
+      "anglais": "Metal"
+    },
+    {
+      "nom": "Heavy metal",
+      "anglais": "Heavy metal"
+    },
+    {
+      "nom": "Thrash metal",
+      "anglais": "Thrash metal"
+    },
+    {
+      "nom": "Death metal",
+      "anglais": "Death metal"
+    },
+    {
+      "nom": "Black metal",
+      "anglais": "Black metal"
+    },
+    {
+      "nom": "Power metal",
+      "anglais": "Power metal"
+    },
+    {
+      "nom": "Progressive metal",
+      "anglais": "Progressive metal"
+    },
+    {
+      "nom": "Metalcore",
+      "anglais": "Metalcore"
+    },
+    {
+      "nom": "Djent",
+      "anglais": "Djent"
+    },
+    {
+      "nom": "Nu metal",
+      "anglais": "Nu metal"
+    },
+    {
+      "nom": "Symphonic metal",
+      "anglais": "Symphonic metal"
+    },
+    {
+      "nom": "Doom metal",
+      "anglais": "Doom metal"
+    },
+    {
+      "nom": "Folk metal",
+      "anglais": "Folk metal"
+    }
+  ],
+  "Latin / Caraïbes / Afrique": [
+    {
+      "nom": "Latin",
+      "anglais": "Latin"
+    },
+    {
+      "nom": "Reggaeton",
+      "anglais": "Reggaeton"
+    },
+    {
+      "nom": "Salsa",
+      "anglais": "Salsa"
+    },
+    {
+      "nom": "Bachata",
+      "anglais": "Bachata"
+    },
+    {
+      "nom": "Cumbia",
+      "anglais": "Cumbia"
+    },
+    {
+      "nom": "Afrobeat",
+      "anglais": "Afrobeat"
+    },
+    {
+      "nom": "Afropop",
+      "anglais": "Afropop"
+    },
+    {
+      "nom": "Amapiano",
+      "anglais": "Amapiano"
+    },
+    {
+      "nom": "Dancehall",
+      "anglais": "Dancehall"
+    },
+    {
+      "nom": "Reggae",
+      "anglais": "Reggae"
+    },
+    {
+      "nom": "Ska",
+      "anglais": "Ska"
+    },
+    {
+      "nom": "Kizomba",
+      "anglais": "Kizomba"
+    },
+    {
+      "nom": "Mariachi",
+      "anglais": "Mariachi"
+    },
+    {
+      "nom": "Ranchera",
+      "anglais": "Ranchera"
+    },
+    {
+      "nom": "Norteño",
+      "anglais": "norteno"
+    },
+    {
+      "nom": "Baile funk",
+      "anglais": "Baile funk"
+    },
+    {
+      "nom": "Sertanejo",
+      "anglais": "Sertanejo"
+    },
+    {
+      "nom": "Zouk",
+      "anglais": "Zouk"
+    },
+    {
+      "nom": "Soca",
+      "anglais": "Soca"
+    },
+    {
+      "nom": "Calypso",
+      "anglais": "Calypso"
+    },
+    {
+      "nom": "Highlife",
+      "anglais": "Highlife"
+    },
+    {
+      "nom": "Soukous",
+      "anglais": "Soukous"
+    },
+    {
+      "nom": "Tango",
+      "anglais": "Tango"
+    },
+    {
+      "nom": "Flamenco",
+      "anglais": "Flamenco"
+    },
+    {
+      "nom": "Rumba",
+      "anglais": "Rumba"
+    },
+    {
+      "nom": "Kompa",
+      "anglais": "Kompa"
+    }
+  ],
+  "Chanson": [
+    {
+      "nom": "Chanson française",
+      "anglais": "french chanson"
+    },
+    {
+      "nom": "Yé-yé",
+      "anglais": "ye-ye"
+    },
+    {
+      "nom": "Variété",
+      "anglais": "variety"
+    },
+    {
+      "nom": "Musette",
+      "anglais": "Musette"
+    }
+  ],
+  "Musiques du monde": [
+    {
+      "nom": "World music",
+      "anglais": "World music"
+    },
+    {
+      "nom": "Celtic",
+      "anglais": "Celtic"
+    },
+    {
+      "nom": "Raï",
+      "anglais": "rai"
+    },
+    {
+      "nom": "Klezmer",
+      "anglais": "Klezmer"
+    },
+    {
+      "nom": "Polka",
+      "anglais": "Polka"
+    },
+    {
+      "nom": "Fado",
+      "anglais": "Fado"
+    }
+  ],
+  "Asie": [
+    {
+      "nom": "City pop",
+      "anglais": "City pop"
+    },
+    {
+      "nom": "Bollywood",
+      "anglais": "Bollywood"
+    },
+    {
+      "nom": "Bhangra",
+      "anglais": "Bhangra"
+    },
+    {
+      "nom": "Visual kei",
+      "anglais": "Visual kei"
+    },
+    {
+      "nom": "C-pop",
+      "anglais": "c-pop"
+    },
+    {
+      "nom": "Enka",
+      "anglais": "Enka"
+    },
+    {
+      "nom": "J-rock",
+      "anglais": "j-rock"
+    }
+  ]
+}
