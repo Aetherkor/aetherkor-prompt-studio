@@ -218,4 +218,7 @@ def feuille(nom: str) -> str:
 def appliquer_theme(application, nom: str) -> None:
     if application is None:
         return
-    application.setStyleSheet(feuille(nom))
+    feuille_voulue = feuille(nom)
+    if application.styleSheet() == feuille_voulue:
+        return
+    application.setStyleSheet(feuille_voulue)
