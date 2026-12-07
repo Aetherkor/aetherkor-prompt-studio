@@ -261,7 +261,13 @@ class Reglages:
         self.donnees["questions_avant_ecrire"] = bool(actif)
 
     def definir_projet(self, projet: Projet, brief: str) -> None:
-        self.donnees["projet"] = projet_vers_donnees(projet, brief)
+        """Enregistre le formulaire. Une consigne déjà écrite reste si la nouvelle est vide."""
+        texte = str(brief or "")
+        if not texte.strip():
+            bloc = self.donnees.get("projet")
+            if isinstance(bloc, dict):
+                texte = str(bloc.get("brief") or "")
+        self.donnees["projet"] = projet_vers_donnees(projet, texte)
 
     def charger_projet(self) -> tuple[Projet, str] | None:
         if "projet" not in self.donnees:

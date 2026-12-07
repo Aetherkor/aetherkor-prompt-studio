@@ -122,17 +122,14 @@ def test_le_theme_suit_l_ordre_du_parcours(qapp, tmp_path):
         if "Plafond de coût" in label.text()
     )
     y_theme = libelle_theme.mapTo(page, QPoint(0, 0)).y()
+    y_bouton = compositeur.bouton_prefill.mapTo(page, QPoint(0, 0)).y()
     y_langue = groupe_langue.mapTo(page, QPoint(0, 0)).y()
-    y_consigne = compositeur.zone_consigne.mapTo(page, QPoint(0, 0)).y()
     y_plafond = libelle_plafond.mapTo(page, QPoint(0, 0)).y()
-    assert y_theme < y_langue < y_consigne < y_plafond
-    assert not compositeur.zone_consigne.bascule.isChecked()
-    assert not compositeur.bouton_prefill.isVisible()
-    assert compositeur.bouton_prefill.text() == "Proposer les réglages"
-    compositeur.zone_consigne.bascule.click()
-    qapp.processEvents()
+    assert y_theme < y_bouton < y_langue < y_plafond
     assert compositeur.bouton_prefill.isVisible()
-    assert compositeur.brief.isVisible()
+    assert compositeur.bouton_prefill.text() == "Proposer les réglages"
+    assert compositeur.note_prefill.isVisible()
+    assert not any(label.text() == "Consigne libre" for label in page.findChildren(QLabel))
     fenetre.close()
     qapp.processEvents()
 

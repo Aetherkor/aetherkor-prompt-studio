@@ -73,6 +73,22 @@ def test_audace_enregistree_et_ancienne_session():
     assert relu.audace == "équilibrée"
 
 
+def test_une_session_garde_une_ancienne_consigne(tmp_path):
+    reglages = Reglages(tmp_path)
+    reglages.definir_projet(projet_valide(), "ancienne consigne")
+    reglages.enregistrer()
+
+    relu = Reglages(tmp_path)
+    projet, brief = relu.charger_projet()
+    assert brief == "ancienne consigne"
+    assert projet.theme == "une nuit d'été"
+    relu.definir_projet(projet, "")
+    relu.enregistrer()
+
+    _projet, brief_garde = Reglages(tmp_path).charger_projet()
+    assert brief_garde == "ancienne consigne"
+
+
 def test_donnees_projet_ignore_un_fichier_vide():
     projet, brief = projet_depuis_donnees(None)
     assert isinstance(projet, Projet)

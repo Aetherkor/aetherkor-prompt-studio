@@ -16,6 +16,7 @@ from suno_prompt.storage.prompts import (
     charger_prompt,
     ecrire_prompt,
     lister_prompts,
+    mettre_a_jour_prompt,
     projet_depuis_enregistrement,
     resultat_depuis_enregistrement,
     sauvegarder_manuel,
@@ -154,6 +155,37 @@ def test_deduplication_renomme_sans_nouveau_fichier(tmp_path):
     )
     assert nom_nouveau != nom
     assert len(list(tmp_path.glob("*.json"))) == 2
+
+
+def test_une_chanson_avec_brief_se_relit_et_garde_la_cle(tmp_path):
+    from suno_prompt.storage.bibliotheque import dupliquer_prompt
+
+    moment = datetime(2026, 10, 24, 12, 0, 0, 1)
+    projet = projet_valide(theme="la mer", styles=["Pop"])
+    resultat = _resultat()
+    nom = sauvegarder_prompt(tmp_path, projet, resultat, "Auto", moment)
+    data = charger_prompt(tmp_path, nom)
+    data["brief"] = "ancienne consigne libre"
+    ecrire_prompt(tmp_path, nom, data)
+
+    relu = projet_depuis_enregistrement(charger_prompt(tmp_path, nom))
+    assert relu.theme == "la mer"
+    assert relu.brief == ""
+
+    mettre_a_jour_prompt(
+        tmp_path,
+        nom,
+        relu,
+        resultat,
+        "Auto",
+        moment=datetime(2026, 10, 24, 18, 0, 0),
+    )
+    encore = charger_prompt(tmp_path, nom)
+    assert encore["brief"] == "ancienne consigne libre"
+    assert encore["theme"] == "la mer"
+
+    copie = dupliquer_prompt(tmp_path, nom, moment=datetime(2026, 10, 24, 19, 0, 0))
+    assert charger_prompt(tmp_path, copie)["brief"] == "ancienne consigne libre"
 
 
 def test_cout_arrondi_a_huit_decimales(tmp_path):

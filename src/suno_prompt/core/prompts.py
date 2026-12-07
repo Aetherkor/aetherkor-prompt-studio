@@ -1133,20 +1133,21 @@ def messages_parametres(brief: str, theme: str, audace: str = "équilibrée") ->
         "sans Markdown et sans virgule finale."
     )
     theme_propre = (theme or "").strip()
-    contexte = f"Thème de la chanson (contexte) : {theme_propre}\n" if theme_propre else ""
-    regle_theme = (
-        "Le thème déjà écrit est un contexte. Ne le contredis pas. "
-        "Propose les autres champs.\n"
-        if theme_propre
-        else ""
-    )
-    utilisateur = (
-        "Description / brief : " + (brief or "").strip() + "\n"
-        + contexte
-        + regle_theme
-        + "Propose les paramètres complets au format JSON. "
+    description = (brief or "").strip()
+    lignes = []
+    if description:
+        lignes.append("Description / brief : " + description)
+    if theme_propre:
+        lignes.append(f"Thème de la chanson (contexte) : {theme_propre}")
+        lignes.append(
+            "Le thème déjà écrit est un contexte. Ne le contredis pas. "
+            "Propose les autres champs."
+        )
+    lignes.append(
+        "Propose les paramètres complets au format JSON. "
         "La réponse commence par { et finit par }."
     )
+    utilisateur = "\n".join(lignes)
     return _couple(systeme, utilisateur)
 
 

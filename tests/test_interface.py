@@ -430,7 +430,6 @@ def test_bilan_recapitule_les_choix_sans_ecrire_la_structure(qapp, tmp_path):
     assert compositeur.onglets_forme.tabText(compositeur.onglets_forme.currentIndex()) == "Thème"
 
     compositeur.champ_theme.setPlainText("une nuit d'été")
-    compositeur.brief.setPlainText("ballade triste")
     compositeur.styles.definir(["Pop"])
     compositeur.instruments.definir(["Piano"])
     compositeur.editeur_voix.ajouter_voix(qui="Femme")
@@ -446,7 +445,7 @@ def test_bilan_recapitule_les_choix_sans_ecrire_la_structure(qapp, tmp_path):
     texte = compositeur.bilan.texte()
     assert "La composition peut être générée." in texte
     assert "Thème : une nuit d'été" in texte
-    assert "Consigne : ballade triste" in texte
+    assert "Consigne :" not in texte
     assert "Styles : Pop" in texte
     assert "Instruments : Piano" in texte
     assert "La voix n'est pas utilisée." in texte

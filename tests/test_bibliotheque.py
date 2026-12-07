@@ -299,14 +299,12 @@ def test_fenetre_bibliotheque_charge_modifie_exporte_importe(qapp, tmp_path):
 
     fenetre = _fenetre(qapp, tmp_path)
     page = fenetre.bibliotheque
-    fenetre.compositeur.brief.setPlainText("ma consigne")
     fenetre.compositeur.champ_theme.setPlainText("brouillon d'onglet")
     fenetre.onglets.setCurrentWidget(page)
     qapp.processEvents()
 
     session = json.loads((tmp_path / "reglages.json").read_text(encoding="utf-8"))
     assert session["projet"]["theme"] == "brouillon d'onglet"
-    assert session["projet"]["brief"] == "ma consigne"
     assert "secret-test" not in json.dumps(session)
 
     assert page.liste.count() == 2
@@ -335,7 +333,6 @@ def test_fenetre_bibliotheque_charge_modifie_exporte_importe(qapp, tmp_path):
     qapp.processEvents()
     assert fenetre.onglets.currentWidget() is fenetre.compositeur
     assert fenetre.compositeur.champ_theme.toPlainText() == "une nuit d'été"
-    assert fenetre.compositeur.brief.toPlainText() == "ma consigne"
     assert "Chanson chargée" in fenetre.compositeur.banniere.text()
     assert fenetre._nom_auto == recent
 

@@ -229,8 +229,6 @@ def blocs_bilan(projet, *, cle_presente: bool) -> tuple[BlocBilan, ...]:
     """Blocs du bilan. Une structure vide n'est pas recopiée dans le projet."""
     erreurs = erreurs_saisie(projet)
     theme = [_ligne(f"Thème : {_texte(projet.theme) or NON_PRECISE}")]
-    if _texte(projet.brief):
-        theme.append(_ligne(f"Consigne : {_texte(projet.brief)}"))
     tempo, alerte_tempo = _tempo(projet)
     musique = [
         _ligne(f"Tempo : {tempo}"),

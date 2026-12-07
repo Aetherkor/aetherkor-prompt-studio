@@ -107,29 +107,6 @@ class ChampTheme(QPlainTextEdit):
             self._ajuste = False
 
 
-class ZoneRepliable(QWidget):
-    """Bloc fermé au départ. Le contenu ne s'affiche qu'après un clic."""
-
-    def __init__(self, titre: str, contenu: QWidget):
-        super().__init__()
-        self._titre = titre
-        self.bascule = QPushButton(f"▸  {titre}")
-        self.bascule.setCheckable(True)
-        self.bascule.setChecked(False)
-        self.contenu = contenu
-        self.contenu.setVisible(False)
-        self.bascule.toggled.connect(self._basculer)
-        disposition = QVBoxLayout(self)
-        disposition.setContentsMargins(0, 0, 0, 0)
-        disposition.addWidget(self.bascule)
-        disposition.addWidget(contenu)
-
-    def _basculer(self, ouvert: bool) -> None:
-        self.contenu.setVisible(ouvert)
-        fleche = "▾" if ouvert else "▸"
-        self.bascule.setText(f"{fleche}  {self._titre}")
-
-
 class EtiquetteLien(QLabel):
     """Texte cliquable seulement quand il est actif."""
 
@@ -185,11 +162,6 @@ class Compositeur(QWidget):
         self._config_estimation = None
         self._estimation_en_cours = False
         self.champ_theme = ChampTheme()
-        self.brief = QPlainTextEdit()
-        self.brief.setPlaceholderText(
-            "Par exemple : ballade au piano, triste, en français. Sert à proposer les réglages."
-        )
-        self.brief.setMinimumHeight(60)
         self.bouton_prefill = QPushButton("Proposer les réglages")
         self.bouton_prefill.clicked.connect(self.demander_prefill.emit)
         self.note_prefill = QLabel(
@@ -388,21 +360,8 @@ class Compositeur(QWidget):
         theme_layout.setContentsMargins(0, 0, 0, 0)
         theme_layout.addWidget(QLabel("Thème de la chanson"))
         theme_layout.addWidget(self.champ_theme)
-
-        consigne = QWidget()
-        consigne_layout = QVBoxLayout(consigne)
-        consigne_layout.setContentsMargins(0, 0, 0, 0)
-        consigne_layout.addWidget(QLabel("Consigne libre"))
-        consigne_layout.addWidget(self.brief)
-        consigne_layout.addWidget(self.bouton_prefill)
-        consigne_layout.addWidget(self.note_prefill)
-        self.zone_consigne = ZoneRepliable("Consigne libre", consigne)
-        self.zone_consigne.setObjectName("zone_consigne")
-        self.zone_consigne.bascule.setObjectName("bascule_consigne")
-        self.zone_consigne.bascule.setToolTip(
-            "Consigne libre, puis « Proposer les réglages ». "
-            "Cet appel utilise la clé et compte des jetons."
-        )
+        theme_layout.addWidget(self.bouton_prefill)
+        theme_layout.addWidget(self.note_prefill)
 
         langue = QWidget()
         langue_layout = QVBoxLayout(langue)
@@ -501,10 +460,9 @@ class Compositeur(QWidget):
                 "Thème",
                 theme,
                 self._reset_theme,
-                lambda: not self.champ_theme.toPlainText().strip() and not self.brief.toPlainText().strip(),
+                lambda: not self.champ_theme.toPlainText().strip(),
             ),
             self._groupe("Langue et format", langue, self._reset_langue, self._langue_par_defaut),
-            self.zone_consigne,
             plafond,
         )
         page_style = self._empiler(
@@ -672,7 +630,6 @@ class Compositeur(QWidget):
 
     def _relier_estimation(self) -> None:
         self.champ_theme.textChanged.connect(self._maj_cout_estime)
-        self.brief.textChanged.connect(self._maj_cout_estime)
         self.exclude.textChanged.connect(self._maj_cout_estime)
         self.langue_libre.textChanged.connect(self._maj_cout_estime)
         self.instrumental.toggled.connect(self._maj_cout_estime)
@@ -839,9 +796,6 @@ class Compositeur(QWidget):
         if index >= 0:
             self.combo_fournisseur.setCurrentIndex(index)
 
-    def brief_texte(self) -> str:
-        return self.brief.toPlainText()
-
     def lire_projet(self) -> Projet:
         personnalisee = self.region.currentText() == langue_autre()
         langue = self.langue_libre.text().strip() if personnalisee else self.langue.currentText()
@@ -849,7 +803,6 @@ class Compositeur(QWidget):
         longueur = self.longueur.itemData(index) or "Moyenne"
         projet = Projet(
             theme=self.champ_theme.toPlainText().strip(),
-            brief=self.brief.toPlainText().strip(),
             langue=langue,
             langue_personnalisee=personnalisee,
             instrumental=self.instrumental.isChecked(),
@@ -886,20 +839,18 @@ class Compositeur(QWidget):
     def afficher_projet(
         self,
         projet: Projet,
-        brief: str | None = None,
         *,
         raccorder_souvenir: bool = False,
     ) -> None:
         self._en_affichage = True
         try:
-            self._afficher_projet(projet, brief, raccorder_souvenir=raccorder_souvenir)
+            self._afficher_projet(projet, raccorder_souvenir=raccorder_souvenir)
         finally:
             self._en_affichage = False
 
     def _afficher_projet(
         self,
         projet: Projet,
-        brief: str | None,
         raccorder_souvenir: bool = False,
     ) -> None:
         if not (projet.voix or projet.ensemble or projet.voix_hors):
@@ -907,8 +858,6 @@ class Compositeur(QWidget):
         projet.ensemble = ajuster_ensemble(projet.ensemble, projet.voix)
         poser_champs_derives(projet, forcer=True)
         self.champ_theme.setPlainText(projet.theme or "")
-        if brief is not None:
-            self.brief.setPlainText(brief)
         self.styles.definir(projet.styles)
         self.exclude.setText(projet.exclude or "")
         self.references.setChecked(bool(projet.references_artistes))
@@ -1054,7 +1003,6 @@ class Compositeur(QWidget):
 
     def vider(self) -> None:
         self.champ_theme.clear()
-        self.brief.clear()
         self._reset_langue()
         self.instrumental.setChecked(False)
         self._choisir_longueur("Moyenne")
@@ -1106,7 +1054,6 @@ class Compositeur(QWidget):
 
     def _reset_theme(self) -> None:
         self.champ_theme.clear()
-        self.brief.clear()
 
     def _reset_langue(self) -> None:
         self._poser_region_francais()

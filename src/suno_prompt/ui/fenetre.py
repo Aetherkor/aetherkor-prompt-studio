@@ -295,10 +295,9 @@ class FenetrePrincipale(QMainWindow):
         if self._occupe():
             return
         projet = self.compositeur.lire_projet()
-        brief = self.compositeur.brief_texte()
-        if not brief.strip() and not projet.theme.strip():
+        if not projet.theme.strip():
             self.compositeur.definir_banniere(
-                "Renseignez une consigne ou un thème avant de proposer les réglages.",
+                "Renseignez le thème avant de proposer les réglages.",
                 "erreur",
             )
             return
@@ -314,7 +313,7 @@ class FenetrePrincipale(QMainWindow):
                 raise Annulation()
             return proposer_parametres(
                 client,
-                brief,
+                "",
                 projet.theme,
                 projet.temperature,
                 audace=projet.audace,
@@ -423,11 +422,7 @@ class FenetrePrincipale(QMainWindow):
             return
         rapport = RapportApplication()
         projet = appliquer_changements(self.compositeur.lire_projet(), changements, rapport)
-        self.compositeur.afficher_projet(
-            projet,
-            self.compositeur.brief_texte(),
-            raccorder_souvenir=True,
-        )
+        self.compositeur.afficher_projet(projet, raccorder_souvenir=True)
         texte = "Réglages appliqués. Vérifie-les dans les onglets, puis clique sur Générer les prompts."
         nombre = rapport.citations_non_appliquees
         if nombre == 1:
@@ -922,7 +917,7 @@ class FenetrePrincipale(QMainWindow):
         projet = self._projet_genere or self.compositeur.lire_projet()
         appliquer_instantane(projet, version.projet)
         self._projet_genere = projet
-        self.compositeur.afficher_projet(projet, self.compositeur.brief_texte())
+        self.compositeur.afficher_projet(projet)
         self._montrer(self._resultat)
         self._maj_boutons_versions()
         self._enregistrer_auto(self._resultat, sur_place=True)
@@ -959,7 +954,7 @@ class FenetrePrincipale(QMainWindow):
         if cible in ("paroles", "interpretation"):
             projet = self._projet_genere or self.compositeur.lire_projet()
             self._projet_genere = projet
-            self.compositeur.afficher_projet(projet, self.compositeur.brief_texte())
+            self.compositeur.afficher_projet(projet)
         self._montrer(base)
         self._pousser_version("retouche", libelle_version_retouche(self._retouche or {}))
         self._enregistrer_auto(base, sur_place=True)
@@ -1041,11 +1036,7 @@ class FenetrePrincipale(QMainWindow):
         rapport = RapportPrefill()
         cles_avant = {voix.cle for voix in projet.voix if voix.cle}
         appliquer_parametres_ia(projet, data, rapport)
-        self.compositeur.afficher_projet(
-            projet,
-            self.compositeur.brief_texte(),
-            raccorder_souvenir=True,
-        )
+        self.compositeur.afficher_projet(projet, raccorder_souvenir=True)
         ajouts = [libelle_voix(voix) for voix in projet.voix if voix.cle not in cles_avant]
         phrase = "Les champs encore vides ont été complétés. Vos choix déjà remplis sont restés."
         if len(ajouts) == 1:
@@ -1280,8 +1271,8 @@ class FenetrePrincipale(QMainWindow):
             self.compositeur.definir_ratio_gauche(ratio)
         charge = self.reglages.charger_projet()
         if charge:
-            projet, brief = charge
-            self.compositeur.afficher_projet(projet, brief)
+            projet, _brief = charge
+            self.compositeur.afficher_projet(projet)
         self.compositeur.assistant.definir_fournisseur(self.reglages.fournisseur_assistant())
         self.compositeur.assistant.definir_questions_avant_ecrire(
             self.reglages.questions_avant_ecrire()
@@ -1292,7 +1283,7 @@ class FenetrePrincipale(QMainWindow):
 
     def _sauver_session(self) -> None:
         try:
-            self.reglages.definir_projet(self.compositeur.lire_projet(), self.compositeur.brief_texte())
+            self.reglages.definir_projet(self.compositeur.lire_projet(), "")
             self.reglages.definir_fournisseur_assistant(self.compositeur.assistant.fournisseur())
             self.reglages.definir_questions_avant_ecrire(
                 self.compositeur.assistant.questions_avant_ecrire()
