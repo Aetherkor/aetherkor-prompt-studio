@@ -733,6 +733,66 @@ def _traduire_repliques(repliques, traductions: dict[str, str]):
     return resultat
 
 
+def _paroles_de(section, item) -> str:
+    if isinstance(item, dict) and _propre(item.get("paroles")):
+        return _propre(item.get("paroles"))
+    if section is not None:
+        return _propre(getattr(section, "paroles", ""))
+    return ""
+
+
+def _section_chantee(section, item) -> bool:
+    """Une section instrumentale ne reçoit pas de voix déduites."""
+    return _paroles_de(section, item) != "instrumental"
+
+
+def _cles_voix(projet, *, groupe: bool | None = None) -> list[str]:
+    if projet is None:
+        return []
+    cles: list[str] = []
+    for voix in getattr(projet, "voix", None) or []:
+        if groupe is True and getattr(voix, "effectif", "") != "plusieurs":
+            continue
+        if groupe is False and getattr(voix, "effectif", "") == "plusieurs":
+            continue
+        cle = _propre(getattr(voix, "cle", ""))
+        if cle and cle not in cles:
+            cles.append(cle)
+    return cles
+
+
+def _voix_impliquees(repliques, projet) -> list[str]:
+    """Voix à cocher quand la proposition ne cite personne.
+
+    En ensemble : la voix de groupe, ou toutes les voix s'il y en a au moins
+    deux et pas de groupe. Une seule voix solo ne suffit pas.
+    En alternance : toutes les voix du projet, dans leur ordre.
+    """
+    if repliques == "ensemble":
+        groupes = _cles_voix(projet, groupe=True)
+        if groupes:
+            return groupes
+        toutes = _cles_voix(projet)
+        if len(toutes) >= 2:
+            return toutes
+        return []
+    if _est_alterner(repliques):
+        return _cles_voix(projet)
+    return []
+
+
+def _voix_a_completer(actuelles, item, projet, section=None) -> list[str]:
+    if list(actuelles or []):
+        return []
+    if not isinstance(item, dict) or not _flag(item, "repliques_indique"):
+        return []
+    if not _section_chantee(section, item):
+        return []
+    if _flag(item, "cite_indique") and _noms(item.get("voix_citees")):
+        return []
+    return _voix_impliquees(item.get("repliques"), projet)
+
+
 def preparer_citation(section_actuelle, item, projet, personnages: list[dict]) -> dict | None:
     """Ce que la ligne de la section peut changer, sans rien aplatir en silence."""
     if not _flag(item, "cite_indique") and not _flag(item, "repliques_indique"):
@@ -759,6 +819,12 @@ def preparer_citation(section_actuelle, item, projet, personnages: list[dict]) -
     )
     if not citees and not attente:
         poser_citees = False
+        impliquees = _voix_a_completer(
+            section_actuelle.voix_citees, item, projet, section_actuelle
+        )
+        if impliquees:
+            citees = list(impliquees)
+            poser_citees = True
 
     poser_repliques = False
     repliques_ecrites = None
@@ -1031,6 +1097,10 @@ def lier_sections_prefill(projet, sections: list[Section], items: list[dict], ra
                 section.repliques = copy.deepcopy(propose)
         if _flag(item, "repliques_indique") and isinstance(section.repliques, list):
             aligner_lignes_liste(section)
+        if not section.voix_citees:
+            impliquees = _voix_a_completer(section.voix_citees, item, projet, section)
+            if impliquees:
+                section.voix_citees = impliquees
 
 
 def _citer_noms(noms, projet) -> tuple[list[str], list[str]]:

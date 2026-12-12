@@ -31,6 +31,7 @@ def _feuille(
     texte_erreur,
     bandeau_attention,
     texte_attention,
+    surbrillance,
 ) -> str:
     return f"""
     QWidget {{
@@ -111,9 +112,32 @@ def _feuille(
     QTreeWidget::item, QListWidget::item {{
         padding: 3px 4px;
     }}
-    QTreeWidget::indicator, QListWidget::indicator {{
+    QTreeWidget::indicator,
+    QListWidget::indicator,
+    QAbstractItemView::indicator,
+    QTreeWidget::indicator:unchecked,
+    QListWidget::indicator:unchecked,
+    QAbstractItemView::indicator:unchecked,
+    QTreeWidget::indicator:unchecked:selected,
+    QListWidget::indicator:unchecked:selected,
+    QAbstractItemView::indicator:unchecked:selected {{
         width: 16px;
         height: 16px;
+        border: 1px solid {bord};
+        border-radius: 3px;
+        background: {champ};
+    }}
+    QTreeWidget::indicator:checked,
+    QListWidget::indicator:checked,
+    QAbstractItemView::indicator:checked,
+    QTreeWidget::indicator:checked:selected,
+    QListWidget::indicator:checked:selected,
+    QAbstractItemView::indicator:checked:selected {{
+        width: 16px;
+        height: 16px;
+        border: 1px solid {accent};
+        border-radius: 3px;
+        background: {accent};
     }}
     QHeaderView::section {{
         background: {panneau};
@@ -175,6 +199,60 @@ def _feuille(
     }}
     QCheckBox, QRadioButton {{
         background: transparent;
+        spacing: 6px;
+    }}
+    QCheckBox::indicator {{
+        width: 16px;
+        height: 16px;
+        border: 1px solid {bord};
+        border-radius: 3px;
+        background: {champ};
+    }}
+    QCheckBox::indicator:checked {{
+        background: {accent};
+        border-color: {accent};
+    }}
+    QRadioButton::indicator {{
+        width: 16px;
+        height: 16px;
+        border: 1px solid {bord};
+        border-radius: 8px;
+        background: {champ};
+    }}
+    QRadioButton::indicator:checked {{
+        background: {accent};
+        border-color: {accent};
+    }}
+    QLabel#bulle_utilisateur {{
+        background: {champ};
+        color: {texte};
+        border: 1px solid {bord};
+        border-radius: 8px;
+        padding: 6px 8px;
+    }}
+    QLabel#bulle_assistant {{
+        background: {panneau};
+        color: {texte};
+        border: 1px solid {bord};
+        border-left: 4px solid {accent};
+        border-radius: 8px;
+        padding: 6px 8px;
+    }}
+    QFrame#separateur_questions {{
+        background: {bord};
+        border: none;
+        min-height: 1px;
+        max-height: 1px;
+        margin-top: 8px;
+    }}
+    QWidget#bandeau_questions {{
+        background: {panneau};
+        border: 1px solid {bord};
+        border-radius: 8px;
+    }}
+    QWidget#ligne_choix[coche="true"] {{
+        background: {surbrillance};
+        border-radius: 6px;
     }}
     """
 
@@ -196,6 +274,7 @@ def feuille(nom: str) -> str:
             "#8c1d28",
             "#fff4d6",
             "#6d4a00",
+            "#e4dffc",
         )
     return _feuille(
         "#1c1b22",
@@ -212,6 +291,7 @@ def feuille(nom: str) -> str:
         "#ffc1c6",
         "#3d3420",
         "#ffe2a8",
+        "#3a3268",
     )
 
 

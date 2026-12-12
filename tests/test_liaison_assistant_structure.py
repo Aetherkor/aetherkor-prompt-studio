@@ -470,3 +470,146 @@ def test_l_assistant_exige_cite_et_repliques_des_qu_il_y_a_plusieurs_voix():
     assert '{"mode": "alterner", "lignes": N}' in systeme
     assert "Une section instrumentale garde « cite » vide" in systeme
     assert "nom, lignes, rimes, ambiance, intensite, vocal, paroles, voix, cite, repliques," in systeme
+
+
+def _choeur():
+    return VoixNommee(
+        cle="choeur",
+        nom="Choeur",
+        qui="Choeur / Chorale",
+        effectif="plusieurs",
+    )
+
+
+def test_un_ensemble_sans_cite_coche_la_voix_de_groupe(qapp, tmp_path):
+    from suno_prompt.ui.compositeur import Compositeur
+
+    projet = Projet(
+        voix=[_santa(), _choeur()],
+        structure=[Section(nom="Chorus")],
+    )
+    applique = _appliquer(
+        {"structure": [{"nom": "Chorus", "cite": [], "repliques": "ensemble"}]},
+        projet,
+    )
+    assert applique.structure[0].voix_citees == ["choeur"]
+    assert applique.structure[0].repliques == "ensemble"
+    compositeur = Compositeur(tmp_path)
+    _montrer(compositeur, qapp, applique)
+    structure = compositeur.structure
+    structure.liste.setCurrentRow(0)
+    qapp.processEvents()
+    assert structure.mode_ensemble.isChecked()
+    assert _coches(structure) == ["choeur"]
+    _fermer(compositeur, qapp)
+
+
+def test_un_ensemble_sans_cite_coche_le_duo(qapp, tmp_path):
+    from suno_prompt.ui.compositeur import Compositeur
+
+    projet = Projet(
+        voix=[_santa(), _groot()],
+        structure=[Section(nom="Chorus")],
+    )
+    applique = _appliquer(
+        {"structure": [{"nom": "Chorus", "cite": [], "repliques": "ensemble"}]},
+        projet,
+    )
+    assert applique.structure[0].voix_citees == ["Santa", "Groot"]
+    assert applique.structure[0].repliques == "ensemble"
+    compositeur = Compositeur(tmp_path)
+    _montrer(compositeur, qapp, applique)
+    structure = compositeur.structure
+    structure.liste.setCurrentRow(0)
+    qapp.processEvents()
+    assert structure.mode_ensemble.isChecked()
+    assert _coches(structure) == ["Santa", "Groot"]
+    _fermer(compositeur, qapp)
+
+
+def test_une_seule_voix_solo_n_est_pas_cochee_pour_un_ensemble():
+    projet = Projet(voix=[_santa()], structure=[Section(nom="Chorus")])
+    applique = _appliquer(
+        {"structure": [{"nom": "Chorus", "cite": [], "repliques": "ensemble"}]},
+        projet,
+    )
+    assert applique.structure[0].voix_citees == []
+    assert applique.structure[0].repliques == "ensemble"
+
+
+def test_une_alternance_sans_cite_coche_les_voix_du_projet(qapp, tmp_path):
+    from suno_prompt.ui.compositeur import Compositeur
+
+    projet = Projet(
+        voix=[_santa(), _groot()],
+        structure=[Section(nom="Verse")],
+    )
+    applique = _appliquer(
+        {
+            "structure": [
+                {
+                    "nom": "Verse",
+                    "voix_citees": [],
+                    "repliques": {"mode": "alterner", "lignes": 2},
+                }
+            ]
+        },
+        projet,
+    )
+    assert applique.structure[0].voix_citees == ["Santa", "Groot"]
+    assert applique.structure[0].repliques == {"mode": "alterner", "lignes": 2}
+    compositeur = Compositeur(tmp_path)
+    _montrer(compositeur, qapp, applique)
+    structure = compositeur.structure
+    structure.liste.setCurrentRow(0)
+    qapp.processEvents()
+    assert structure.mode_alterner.isChecked()
+    assert structure.spin_alterner.value() == 2
+    assert _coches(structure) == ["Santa", "Groot"]
+    _fermer(compositeur, qapp)
+
+
+def test_une_section_instrumentale_sans_cite_ne_recoit_pas_de_voix():
+    projet = Projet(
+        voix=[_santa(), _groot()],
+        structure=[Section(nom="Break", paroles="instrumental")],
+    )
+    applique = _appliquer(
+        {
+            "structure": [
+                {
+                    "nom": "Break",
+                    "paroles": "instrumental",
+                    "cite": [],
+                    "repliques": "ensemble",
+                }
+            ]
+        },
+        projet,
+    )
+    assert applique.structure[0].paroles == "instrumental"
+    assert applique.structure[0].voix_citees == []
+
+
+def test_une_citation_deja_la_n_est_pas_remplacee_quand_cite_est_vide():
+    projet = Projet(
+        voix=[_santa(), _groot(), _choeur()],
+        structure=[Section(nom="Chorus", voix_citees=["Santa"], repliques="une voix")],
+    )
+    applique = _appliquer(
+        {"structure": [{"nom": "Chorus", "cite": [], "repliques": "ensemble"}]},
+        projet,
+    )
+    assert applique.structure[0].voix_citees == ["Santa"]
+    assert applique.structure[0].repliques == "ensemble"
+
+
+def test_le_preremplissage_complete_l_ensemble_sans_cite():
+    projet = Projet(voix=[_santa(), _groot()])
+    appliquer_parametres_ia(
+        projet,
+        {"structure": [{"nom": "Chorus", "cite": [], "repliques": "ensemble"}]},
+    )
+    assert projet.structure[0].nom == "Chorus"
+    assert projet.structure[0].voix_citees == ["Santa", "Groot"]
+    assert projet.structure[0].repliques == "ensemble"

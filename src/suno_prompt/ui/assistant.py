@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QPainter, QPalette
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -222,15 +222,25 @@ class BlocQuestion(QWidget):
 
     def _cellule(self, bouton, libelle: str) -> QWidget:
         ligne = QWidget()
+        ligne.setObjectName("ligne_choix")
+        ligne.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        ligne.setProperty("coche", False)
         ligne.setMinimumWidth(0)
         ligne.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         disposition = QHBoxLayout(ligne)
-        disposition.setContentsMargins(0, 0, 0, 0)
+        disposition.setContentsMargins(4, 2, 4, 2)
         texte = EtiquetteChoix(libelle, bouton)
         texte.setObjectName("choix_question")
         disposition.addWidget(bouton, 0)
         disposition.addWidget(texte, 1)
+        bouton.toggled.connect(lambda coche, cible=ligne: self._peindre_choix(cible, coche))
         return ligne
+
+    def _peindre_choix(self, ligne: QWidget, coche: bool) -> None:
+        ligne.setProperty("coche", bool(coche))
+        ligne.style().unpolish(ligne)
+        ligne.style().polish(ligne)
+        ligne.update()
 
     def _maj_champ(self, coche: bool) -> None:
         if self._champ is not None:
@@ -383,8 +393,8 @@ class ZoneSaisie(QWidget):
         self.saisie = ChampSaisie()
         self.saisie.setObjectName("saisie_assistant")
         self.saisie.setPlaceholderText("Écris ton idée. Ctrl+Entrée envoie.")
-        self.saisie.setMinimumHeight(56)
-        self.saisie.setMaximumHeight(96)
+        self.saisie.setMinimumHeight(140)
+        self.saisie.setMaximumHeight(220)
         self.saisie.demande.connect(self.declencher)
         self.bouton = QPushButton("Envoyer")
         self.bouton.setObjectName("envoyer_assistant")
@@ -495,12 +505,20 @@ class PanneauAssistant(QWidget):
         disposition.addWidget(self.total)
         disposition.addLayout(entete)
         disposition.addWidget(self.bouton_nouvelle)
-        questions = QHBoxLayout()
-        questions.setContentsMargins(0, 0, 0, 0)
+        self.separateur_questions = QFrame()
+        self.separateur_questions.setObjectName("separateur_questions")
+        self.separateur_questions.setFrameShape(QFrame.Shape.HLine)
+        self.separateur_questions.setFixedHeight(1)
+        self.bandeau_questions = QWidget()
+        self.bandeau_questions.setObjectName("bandeau_questions")
+        self.bandeau_questions.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        questions = QHBoxLayout(self.bandeau_questions)
+        questions.setContentsMargins(8, 6, 8, 6)
         questions.addWidget(self.case_questions, 0)
         questions.addWidget(self.libelle_questions, 1)
         disposition.addWidget(self.zone, 1)
-        disposition.addLayout(questions)
+        disposition.addWidget(self.separateur_questions)
+        disposition.addWidget(self.bandeau_questions)
         disposition.addWidget(self.zone_saisie)
         self._maj_note()
 
@@ -602,7 +620,8 @@ class PanneauAssistant(QWidget):
             bulle = self._texte_bulle(reponse.message, [], avec_questions=False)
         else:
             bulle = self._texte_bulle(reponse.message, reponse.questions)
-        self._poser(self._etiquette(bulle, "bulle_assistant"))
+        bulle_widget = self._etiquette(bulle, "bulle_assistant")
+        self._poser(bulle_widget)
         if detaillees:
             self._poser(self._creer_carte_questions(detaillees))
         for avertissement in resultat.avertissements or []:
@@ -614,6 +633,7 @@ class PanneauAssistant(QWidget):
         self._maj_total()
         self._maj_bouton_autres()
         self._maj_cartes_questions()
+        self._ancrer_reponse(bulle_widget)
 
     def ajouter_erreur(self, message: str) -> None:
         self.retirer_attente()
@@ -701,6 +721,7 @@ class PanneauAssistant(QWidget):
             return
         derniere_carte = None
         dernier_a_une_carte = False
+        derniere_bulle = None
         for message in messages:
             if not isinstance(message, dict):
                 continue
@@ -724,7 +745,9 @@ class PanneauAssistant(QWidget):
                     bulle = self._texte_bulle(affiche, [], avec_questions=False)
                 else:
                     bulle = self._texte_bulle(affiche, reponse.questions)
-                self._poser(self._etiquette(bulle, "bulle_assistant"))
+                bulle_widget = self._etiquette(bulle, "bulle_assistant")
+                self._poser(bulle_widget)
+                derniere_bulle = bulle_widget
                 if detaillees:
                     carte = self._creer_carte_questions(detaillees)
                     self._figer_carte_questions(carte)
@@ -747,6 +770,8 @@ class PanneauAssistant(QWidget):
             self._activer_carte(derniere_carte, not self._occupe)
         self._maj_total()
         self._maj_bouton_autres()
+        if derniere_bulle is not None:
+            self._ancrer_reponse(derniere_bulle)
 
     def carte(self):
         cartes = [
@@ -906,6 +931,22 @@ class PanneauAssistant(QWidget):
         self._fil_layout.insertWidget(max(0, self._fil_layout.count() - 1), widget)
         barre = self.zone.verticalScrollBar()
         barre.setValue(barre.maximum())
+
+    def _ancrer_reponse(self, bulle: QWidget) -> None:
+        """Place le fil au début de la réponse, une fois la mise en page faite."""
+
+        def aller() -> None:
+            try:
+                if bulle.parentWidget() is None:
+                    return
+                self._fil_layout.activate()
+                self._fil.adjustSize()
+                barre = self.zone.verticalScrollBar()
+                barre.setValue(max(0, bulle.y()))
+            except RuntimeError:
+                return
+
+        QTimer.singleShot(0, aller)
 
     def _maj_total(self) -> None:
         total = None

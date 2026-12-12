@@ -1226,3 +1226,144 @@ def test_la_carte_revit_si_l_envoi_n_a_pas_lieu(qapp, tmp_path):
     assert carte_prete()
     fenetre.close()
     qapp.processEvents()
+
+
+def _images_differentes(gauche, droite) -> bool:
+    if gauche.size() != droite.size():
+        return True
+    return any(
+        gauche.pixel(x, y) != droite.pixel(x, y)
+        for y in range(gauche.height())
+        for x in range(gauche.width())
+    )
+
+
+def test_le_champ_et_la_case_questions_sont_separes(qapp):
+    from PySide6.QtWidgets import QFrame, QWidget
+
+    from suno_prompt.ui.assistant import PanneauAssistant
+
+    panneau = PanneauAssistant()
+    saisie = panneau.zone_saisie.saisie
+    assert saisie.minimumHeight() >= 140
+    assert saisie.maximumHeight() >= 220
+    assert saisie.objectName() == "saisie_assistant"
+    separateur = panneau.findChild(QFrame, "separateur_questions")
+    bandeau = panneau.findChild(QWidget, "bandeau_questions")
+    assert separateur is not None
+    assert bandeau is not None
+    assert panneau.case_questions.parentWidget() is bandeau
+    panneau.resize(480, 640)
+    panneau.show()
+    qapp.processEvents()
+    assert panneau.zone.y() < separateur.y() < bandeau.y() < panneau.zone_saisie.y()
+    panneau.close()
+    qapp.processEvents()
+
+
+def test_le_fil_s_ouvre_au_debut_de_la_derniere_reponse(qapp):
+    from PySide6.QtWidgets import QLabel
+
+    from suno_prompt.ui.assistant import PanneauAssistant
+
+    panneau = PanneauAssistant()
+    panneau.resize(420, 280)
+    panneau.show()
+    qapp.processEvents()
+    panneau.ajouter_utilisateur("une idée déjà longue " * 12)
+    qapp.processEvents()
+    message = "\n".join(f"ligne {index} de la réponse" for index in range(30))
+    panneau.ajouter_reponse(_resultat_questions([], message=message, etape=""))
+    qapp.processEvents()
+    qapp.processEvents()
+    bulle = panneau.findChild(QLabel, "bulle_assistant")
+    assert bulle is not None
+    assert "ligne 0 de la réponse" in bulle.text()
+    barre = panneau.zone.verticalScrollBar()
+    assert barre.maximum() > bulle.y()
+    assert barre.value() == bulle.y()
+    panneau.close()
+    qapp.processEvents()
+
+
+def test_les_cases_et_les_choix_restent_lisibles_sur_le_theme_sombre(qapp):
+    from PySide6.QtWidgets import QCheckBox, QLabel, QRadioButton
+
+    from suno_prompt.ui.theme import appliquer_theme
+
+    avant = qapp.styleSheet()
+    appliquer_theme(qapp, "sombre")
+    try:
+        panneau = _carte(qapp, "Thème : court → long")
+        case = panneau.carte().findChild(QCheckBox)
+        case.repaint()
+        qapp.processEvents()
+        cochee = case.grab().toImage()
+        case.setChecked(False)
+        case.repaint()
+        qapp.processEvents()
+        vide = case.grab().toImage()
+        assert _images_differentes(cochee, vide)
+        panneau.close()
+        qapp.processEvents()
+
+        questions = [_question("energie", "Quelle énergie ?", ["Calme", "Vif"], True)]
+        panneau = _panneau_questions(qapp, questions)
+        cases = {
+            bouton.text(): bouton
+            for bouton in panneau.findChildren(QCheckBox)
+            if bouton.text()
+        }
+        calme = cases["Calme"]
+        calme.repaint()
+        qapp.processEvents()
+        vide = calme.grab().toImage()
+        calme.setChecked(True)
+        calme.repaint()
+        qapp.processEvents()
+        cochee = calme.grab().toImage()
+        assert _images_differentes(cochee, vide)
+        ligne = calme.parentWidget()
+        assert ligne.objectName() == "ligne_choix"
+        assert ligne.property("coche") is True
+        autre = cases["Vif"].parentWidget()
+        assert autre.property("coche") is False
+        ligne.repaint()
+        autre.repaint()
+        qapp.processEvents()
+        assert _images_differentes(ligne.grab().toImage(), autre.grab().toImage())
+
+        unique = _panneau_questions(
+            qapp, [_question("energie", "Quelle énergie ?", ["Calme", "Vif"])]
+        )
+        bouton = next(
+            item for item in unique.findChildren(QRadioButton) if item.text() == "Calme"
+        )
+        bouton.repaint()
+        qapp.processEvents()
+        vide = bouton.grab().toImage()
+        bouton.setChecked(True)
+        bouton.repaint()
+        qapp.processEvents()
+        assert _images_differentes(vide, bouton.grab().toImage())
+        assert bouton.parentWidget().property("coche") is True
+
+        panneau.ajouter_utilisateur("bonjour")
+        qapp.processEvents()
+        moi = panneau.findChildren(QLabel, "bulle_utilisateur")
+        assistant = panneau.findChildren(QLabel, "bulle_assistant")
+        assert moi and assistant
+        moi[-1].repaint()
+        assistant[-1].repaint()
+        qapp.processEvents()
+        image_moi = moi[-1].grab().toImage()
+        image_assistant = assistant[-1].grab().toImage()
+        assert image_moi.width() > 4 and image_assistant.width() > 4
+        milieu_moi = image_moi.height() // 2
+        milieu_assistant = image_assistant.height() // 2
+        assert image_moi.pixel(2, milieu_moi) != image_assistant.pixel(2, milieu_assistant)
+        unique.close()
+        panneau.close()
+        qapp.processEvents()
+    finally:
+        qapp.setStyleSheet(avant)

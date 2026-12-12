@@ -708,3 +708,79 @@ def test_passer_au_dernier_element_emet_encore_les_signaux(qapp, tmp_path):
     assert textes_signature == [libelle_reglage(donnees["signatures"][-1])]
     compositeur.close()
     qapp.processEvents()
+
+
+def _compte_couleur(image, couleur: int) -> int:
+    return sum(
+        1
+        for y in range(image.height())
+        for x in range(image.width())
+        if image.pixel(x, y) == couleur
+    )
+
+
+def test_les_cases_des_listes_et_arbres_sont_visibles_sur_le_theme_sombre(qapp):
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QListWidgetItem, QTreeWidget, QTreeWidgetItem
+
+    from suno_prompt.ui.theme import appliquer_theme
+
+    avant = qapp.styleSheet()
+    appliquer_theme(qapp, "sombre")
+    try:
+        feuille = qapp.styleSheet()
+        for selecteur in (
+            "QTreeWidget::indicator",
+            "QListWidget::indicator",
+            "QAbstractItemView::indicator",
+            "QTreeWidget::indicator:checked",
+            "QListWidget::indicator:checked",
+            "QAbstractItemView::indicator:checked",
+        ):
+            assert selecteur in feuille
+
+        accent = QColor("#7c6af7").rgb()
+        bord = QColor("#3c3948").rgb()
+        liste = QListWidget()
+        ligne = QListWidgetItem("Voix de cette section")
+        ligne.setFlags(ligne.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+        ligne.setCheckState(Qt.CheckState.Unchecked)
+        liste.addItem(ligne)
+        arbre = QTreeWidget()
+        arbre.setHeaderHidden(True)
+        option = QTreeWidgetItem(["Pop"])
+        option.setFlags(option.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+        option.setCheckState(0, Qt.CheckState.Unchecked)
+        arbre.addTopLevelItem(option)
+
+        fenetre = QWidget()
+        disposition = QVBoxLayout(fenetre)
+        disposition.addWidget(liste)
+        disposition.addWidget(arbre)
+        fenetre.resize(280, 180)
+        fenetre.show()
+        qapp.processEvents()
+
+        def apercu(widget, rect):
+            widget.repaint()
+            qapp.processEvents()
+            return widget.grab(rect).toImage()
+
+        zone_liste = liste.visualItemRect(ligne)
+        zone_arbre = arbre.visualItemRect(option)
+        assert zone_liste.width() > 16 and zone_arbre.width() > 16
+        vide_liste = apercu(liste, zone_liste)
+        vide_arbre = apercu(arbre, zone_arbre)
+        assert _compte_couleur(vide_liste, accent) == 0
+        assert _compte_couleur(vide_arbre, accent) == 0
+        assert _compte_couleur(vide_liste, bord) >= 4
+        assert _compte_couleur(vide_arbre, bord) >= 4
+
+        ligne.setCheckState(Qt.CheckState.Checked)
+        option.setCheckState(0, Qt.CheckState.Checked)
+        assert _compte_couleur(apercu(liste, zone_liste), accent) >= 20
+        assert _compte_couleur(apercu(arbre, zone_arbre), accent) >= 20
+        fenetre.close()
+        qapp.processEvents()
+    finally:
+        qapp.setStyleSheet(avant)
