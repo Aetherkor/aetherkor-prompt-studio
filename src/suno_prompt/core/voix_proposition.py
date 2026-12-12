@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from .catalogues import voix_types
 from .modeles import Section, VoixNommee
-from .structure import _mot_lignes
+from .structure import aligner_lignes_liste, libelle_alternance
 from .texte import cle_section
 from .voix import (
     ajuster_ensemble,
@@ -20,6 +20,7 @@ from .voix import (
     libelle_voix,
     nettoyer_repliques,
     poser_champs_derives,
+    repliques_automatiques,
 )
 
 _MAX_LIGNES = 80
@@ -373,12 +374,12 @@ def _nom_cle(cle: str, projet=None) -> str:
 
 
 def decrire_repliques(repliques, projet=None) -> str:
-    """Même formule que le bilan et les prompts, avec _mot_lignes."""
+    """Même formule que le bilan et les prompts."""
     if repliques == "ensemble":
         return "ensemble"
     if _est_alterner(repliques):
         nombre = int(repliques.get("lignes") or 2)
-        return f"alternance toutes les {nombre} {_mot_lignes(nombre)}"
+        return libelle_alternance(nombre)
     if isinstance(repliques, list) and repliques:
         morceaux = []
         for item in repliques:
@@ -783,6 +784,7 @@ def preparer_citation(section_actuelle, item, projet, personnages: list[dict]) -
         "notes": notes,
         "anciennes_citees": list(section_actuelle.voix_citees),
         "anciennes_repliques": copy.deepcopy(section_actuelle.repliques),
+        "repliques_indique": bool(_flag(item, "repliques_indique")),
     }
 
 
@@ -927,6 +929,21 @@ def appliquer_spec_citation(projet, spec: dict, rapport=None) -> None:
                 section.repliques = traduites
         else:
             section.repliques = repliques
+    elif (
+        spec.get("poser_citees")
+        and not spec.get("repliques_indique")
+        and not isinstance(section.repliques, (list, dict))
+    ):
+        mode = repliques_automatiques(
+            section.repliques,
+            list(section.voix_citees or []),
+            list(getattr(projet, "voix", None) or []),
+            list(getattr(projet, "ensemble", None) or []),
+        )
+        if mode != section.repliques:
+            section.repliques = mode
+    if spec.get("poser_repliques") and isinstance(section.repliques, list):
+        aligner_lignes_liste(section)
     _compter(rapport, echouees)
 
 
@@ -982,6 +999,13 @@ def lier_sections_prefill(projet, sections: list[Section], items: list[dict], ra
             section.voix_citees = citees
             if rapport is not None:
                 rapport.notes.extend(notes)
+            if not _flag(item, "repliques_indique") and not isinstance(section.repliques, (list, dict)):
+                section.repliques = repliques_automatiques(
+                    section.repliques,
+                    list(section.voix_citees or []),
+                    list(projet.voix or []),
+                    list(getattr(projet, "ensemble", None) or []),
+                )
         elif not section.voix_citees and not _precis(section.repliques):
             citees, mode = _lien_catalogue(section, projet)
             if citees:
@@ -1005,6 +1029,8 @@ def lier_sections_prefill(projet, sections: list[Section], items: list[dict], ra
                     )
             elif _remplacer_repliques(section.repliques, propose):
                 section.repliques = copy.deepcopy(propose)
+        if _flag(item, "repliques_indique") and isinstance(section.repliques, list):
+            aligner_lignes_liste(section)
 
 
 def _citer_noms(noms, projet) -> tuple[list[str], list[str]]:

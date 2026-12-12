@@ -334,6 +334,93 @@ def _mot_lignes(nombre: int) -> str:
     return "ligne" if nombre == 1 else "lignes"
 
 
+def libelle_alternance(nombre: int) -> str:
+    """Formule affichée. Une ligne devient « à chaque ligne »."""
+    if int(nombre) == 1:
+        return "à chaque ligne"
+    return f"alternance toutes les {int(nombre)} {_mot_lignes(int(nombre))}"
+
+
+def libelle_mode_repliques(repliques) -> str:
+    """Nom du mode à l'écran. Un réglage inconnu ne reçoit pas de nom."""
+    if repliques == "une voix":
+        return "Une voix"
+    if repliques == "ensemble":
+        return "Un ensemble"
+    if _est_alternance(repliques):
+        return "Une alternance"
+    if isinstance(repliques, list):
+        return "Liste manuelle"
+    return ""
+
+
+def detail_somme_liste(repliques) -> tuple[int, str] | None:
+    """Total et détail « 8 + 1 » d'une liste manuelle. None si elle est vide."""
+    if not isinstance(repliques, list) or not repliques:
+        return None
+    nombres = []
+    for item in repliques:
+        if not isinstance(item, dict):
+            continue
+        if not str(item.get("voix") or "").strip():
+            continue
+        nombres.append(_nombre_relique(item.get("lignes", 2)))
+    if not nombres:
+        return None
+    return sum(nombres), " + ".join(str(nombre) for nombre in nombres)
+
+
+def aligner_lignes_liste(section) -> str:
+    """Pose le total des répliques manuelles dans le nombre de lignes.
+
+    Une alternance, ou une liste vide, ne change rien. La note est vide si le
+    nombre était déjà le total.
+    """
+    if getattr(section, "paroles", "") == "instrumental":
+        return ""
+    somme = detail_somme_liste(getattr(section, "repliques", None))
+    if somme is None:
+        return ""
+    total, detail = somme
+    try:
+        ancien = int(getattr(section, "lignes", 0) or 0)
+    except (TypeError, ValueError):
+        ancien = 0
+    if ancien == total:
+        return ""
+    section.lignes = total
+    mot = _mot_lignes(total)
+    if ancien <= 0:
+        return (
+            f"Total des répliques : {total} {mot} ({detail}). "
+            f"Le nombre de lignes était au choix, il passe à {total}."
+        )
+    return (
+        f"Total des répliques : {total} {mot} ({detail}). "
+        f"Le nombre de lignes passe de {ancien} à {total}."
+    )
+
+
+def ecart_lignes_liste(section) -> str:
+    """Signale un écart déjà enregistré, sans modifier la section."""
+    if getattr(section, "paroles", "") == "instrumental":
+        return ""
+    somme = detail_somme_liste(getattr(section, "repliques", None))
+    if somme is None:
+        return ""
+    total, _detail = somme
+    try:
+        indique = int(getattr(section, "lignes", 0) or 0)
+    except (TypeError, ValueError):
+        indique = 0
+    if indique == total:
+        return ""
+    mot = _mot_lignes(total)
+    if indique <= 0:
+        return f"écart : {total} {mot} dans les répliques, nombre au choix"
+    return f"écart : {total} {mot} dans les répliques, {indique} indiquées"
+
+
 def _index_voix(projet) -> dict:
     return {
         voix.cle: voix
@@ -389,7 +476,7 @@ def precision_repliques(section, projet) -> str:
     mots = _mots_cites(section, projet)
     if _est_alternance(repliques):
         nombre = _nombre_relique(repliques.get("lignes", 2))
-        texte = f"alternance toutes les {nombre} {_mot_lignes(nombre)}"
+        texte = libelle_alternance(nombre)
         if mots:
             return "personnages : " + ", ".join(mots) + "; " + texte
         return texte
@@ -441,7 +528,12 @@ def _forme_alternance(nom: str, section, projet) -> str:
                 f"puis {nombre} {mot_ligne} chantées par {mot}, "
                 "ce mot restant dans le tag de section"
             )
-    return ", ".join(morceaux) + f". Alternance toutes les {nombre} {mot_ligne}."
+    fin = libelle_alternance(nombre)
+    if nombre != 1:
+        fin = fin[0].upper() + fin[1:]
+    else:
+        fin = "À chaque ligne"
+    return ", ".join(morceaux) + f". {fin}."
 
 
 def _forme_liste(nom: str, repliques, projet) -> str:
@@ -571,9 +663,7 @@ def relation_des_voix(projet) -> str:
         repliques = section.repliques
         if _est_alternance(repliques):
             nombre = _nombre_relique(repliques.get("lignes", 2))
-            morceaux.append(
-                f"{section.nom} : alternance toutes les {nombre} {_mot_lignes(nombre)}"
-            )
+            morceaux.append(f"{section.nom} : {libelle_alternance(nombre)}")
         elif isinstance(repliques, list) and repliques:
             morceaux.append(f"{section.nom} : questions-réponses")
         elif str(repliques or "").strip() == "ensemble":

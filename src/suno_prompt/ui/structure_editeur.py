@@ -24,7 +24,11 @@ from PySide6.QtWidgets import (
 from ..core.catalogues import structure_catalogue, voix_types
 from ..core.langues import langue_de_section
 from ..core.modeles import Projet, Section, VoixNommee
-from ..core.structure import avertissement_section
+from ..core.structure import (
+    aligner_lignes_liste,
+    avertissement_section,
+    libelle_mode_repliques,
+)
 from ..core.voix import (
     cles_dans_repliques,
     nettoyer_repliques,
@@ -152,6 +156,7 @@ class EditeurStructure(QWidget):
         self._orphelines: dict[int, list[str]] = {}
         self._souvenir: dict[int, dict] = {}
         self._repli_sale = False
+        self._note_alignement = ""
         self._instrumental = False
         catalogue = structure_catalogue()
 
@@ -245,8 +250,8 @@ class EditeurStructure(QWidget):
         repliques.setSpacing(4)
         self._modes = QButtonGroup(self)
         self.mode_une = QRadioButton("Une voix")
-        self.mode_ensemble = QRadioButton("Ensemble")
-        self.mode_alterner = QRadioButton("Alterner")
+        self.mode_ensemble = QRadioButton("Un ensemble")
+        self.mode_alterner = QRadioButton("Une alternance")
         self.mode_liste = QRadioButton("Liste manuelle")
         for bouton in (self.mode_une, self.mode_ensemble, self.mode_alterner, self.mode_liste):
             bouton.setMinimumWidth(0)
@@ -282,6 +287,10 @@ class EditeurStructure(QWidget):
         self.spin_alterner.setValue(2)
         self.spin_alterner.setMinimumWidth(0)
         ligne_alterner.addWidget(self.spin_alterner)
+        self.note_chaque_ligne = QLabel("à chaque ligne")
+        self.note_chaque_ligne.setObjectName("discret")
+        self.note_chaque_ligne.setVisible(False)
+        ligne_alterner.addWidget(self.note_chaque_ligne)
         ligne_alterner.addStretch(1)
         self._ligne_alterner.setVisible(False)
         self.spin_alterner.valueChanged.connect(self._sur_spin_alterner)
@@ -339,6 +348,11 @@ class EditeurStructure(QWidget):
         formulaire = QFormLayout(details)
         formulaire.addRow("Composant", self.nom)
         formulaire.addRow("Nombre de lignes (0 = au choix)", self.lignes)
+        self.note_total_lignes = QLabel("")
+        self.note_total_lignes.setObjectName("discret")
+        self.note_total_lignes.setWordWrap(True)
+        self.note_total_lignes.setVisible(False)
+        formulaire.addRow(self.note_total_lignes)
         formulaire.addRow("Rimes", self.rimes)
         formulaire.addRow("Ambiance", self.ambiance)
         formulaire.addRow("Intensité", self.intensite)
@@ -432,6 +446,7 @@ class EditeurStructure(QWidget):
                 if id(section) in self._souvenir
             }
         self._souvenir.clear()
+        self._note_alignement = ""
         self._sections = [Section.depuis(section) for section in sections or []]
         if raccorder_souvenir and memoire:
             self._raccorder_souvenir(anciens, memoire)
@@ -566,7 +581,7 @@ class EditeurStructure(QWidget):
         with self._geler():
             self.liste.clear()
             for section in self._sections:
-                texte = libelle_section(section.nom)
+                texte = self._texte_ligne_section(section)
                 item = QListWidgetItem(texte)
                 item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
                 item.setToolTip(texte)
@@ -621,6 +636,9 @@ class EditeurStructure(QWidget):
             self.interpretation.setText(section.interpretation or "")
             self.langue.setText(section.langue or "")
             self._afficher_repliques(section)
+            self._note_alignement = ""
+            self.note_total_lignes.clear()
+            self.note_total_lignes.setVisible(False)
 
     def _ecrire_details(self, *_args) -> None:
         if self._garde or self._index is None or self._index >= len(self._sections):
@@ -646,6 +664,11 @@ class EditeurStructure(QWidget):
         if self._repli_sale:
             self._appliquer_repliques_saisies(section, citees)
             self._repli_sale = False
+            if int(section.lignes or 0) != int(self.lignes.value()):
+                with self._geler():
+                    self.lignes.setValue(int(section.lignes or 0))
+            self.note_total_lignes.setText(self._note_alignement)
+            self.note_total_lignes.setVisible(bool(self._note_alignement))
         else:
             self._ecrire_repliques(section, citees, anciennes)
         if not self._affichage_repliques_a_jour(section):
@@ -669,7 +692,7 @@ class EditeurStructure(QWidget):
             self.modifie.emit()
         item = self.liste.item(self._index)
         if item is not None:
-            texte = libelle_section(section.nom)
+            texte = self._texte_ligne_section(section)
             if item.text() != texte:
                 item.setText(texte)
                 item.setToolTip(texte)
@@ -797,6 +820,7 @@ class EditeurStructure(QWidget):
 
     def _appliquer_repliques_saisies(self, section: Section, citees: list[str]) -> None:
         mode = self._mode_widget()
+        self._note_alignement = ""
         if mode == "une voix":
             section.repliques = "une voix"
             return
@@ -810,6 +834,7 @@ class EditeurStructure(QWidget):
         if mode == "liste":
             self._fusionner_liste(section, self.lignes_replique(), citees)
             section.repliques = self._projection_liste(section, citees)
+            self._note_alignement = aligner_lignes_liste(section)
             return
 
     def _affichage_repliques_a_jour(self, section: Section) -> bool:
@@ -859,6 +884,38 @@ class EditeurStructure(QWidget):
     def _maj_champs_repliques(self, mode: str) -> None:
         self._ligne_alterner.setVisible(mode == "alterner")
         self._zone_liste.setVisible(mode == "liste")
+        self.note_chaque_ligne.setVisible(
+            mode == "alterner" and int(self.spin_alterner.value()) == 1
+        )
+
+    def _texte_ligne_section(self, section: Section) -> str:
+        """Nom de la section, puis le mode et les voix quand ils sont choisis."""
+        nom = libelle_section(section.nom)
+        mode = libelle_mode_repliques(section.repliques)
+        voix = self._noms_voix_citees(section)
+        if mode == "Une voix" and not voix:
+            return nom
+        suite = []
+        if mode:
+            suite.append(mode)
+        if voix:
+            suite.append(voix)
+        if not suite:
+            return nom
+        return f"{nom} — " + " · ".join(suite)
+
+    def _noms_voix_citees(self, section: Section) -> str:
+        par_cle = {
+            str(carte.get("cle")): carte.get("libelle") or carte.get("cle")
+            for carte in self._cartes_voix
+            if carte.get("cle")
+        }
+        noms = []
+        for cle in section.voix_citees or []:
+            nom = par_cle.get(str(cle)) or str(cle)
+            if nom and nom not in noms:
+                noms.append(nom)
+        return ", ".join(noms)
 
     def _maj_disponibilite(self, section: Section | None) -> None:
         nombre = len(self._citees_cochees())

@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from ..core.catalogues import auto, tonalite_autre
+from ..core.structure import ecart_lignes_liste, libelle_alternance
 from ..core.validation import erreurs_saisie
 from ..core.voix import libelle_voix
 from .libelles import libelle_reglage, libelle_section
@@ -151,9 +152,7 @@ def _suffixe_repliques(section, projet) -> str:
     if repliques == "ensemble":
         return "ensemble"
     if isinstance(repliques, dict) and repliques.get("mode") == "alterner" and set(repliques) <= {"mode", "lignes"}:
-        nombre = _nombre_lignes(repliques.get("lignes", 2))
-        mot = "ligne" if nombre == 1 else "lignes"
-        return f"alternance toutes les {nombre} {mot}"
+        return libelle_alternance(_nombre_lignes(repliques.get("lignes", 2)))
     if isinstance(repliques, list) and repliques:
         morceaux = []
         for item in repliques:
@@ -188,6 +187,9 @@ def _details_section(section, projet) -> str:
         details.append(libelle_reglage(section.paroles))
     voix = _texte_voix_section(section, projet)
     repliques = _suffixe_repliques(section, projet)
+    ecart = ecart_lignes_liste(section)
+    if ecart:
+        details.append(ecart)
     if voix and repliques:
         details.append("chanté par : " + voix + ", " + repliques)
     elif voix:

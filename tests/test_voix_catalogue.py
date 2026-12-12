@@ -1204,7 +1204,7 @@ def test_le_bilan_accorde_l_alternance(qapp, tmp_path):
     texte = "\n".join(
         ligne.texte for bloc in blocs_bilan(projet, cle_presente=True) for ligne in bloc.lignes
     )
-    assert "alternance toutes les 1 ligne" in texte
+    assert "à chaque ligne" in texte
     assert "alternance toutes les 2 lignes" in texte
     assert "chanté par : Santa, ensemble" in texte
     assert "répliques : Santa (2), Femme (4)" in texte
