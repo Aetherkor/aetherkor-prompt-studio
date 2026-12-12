@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QLabel,
     QLineEdit,
+    QSizePolicy,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
@@ -20,16 +21,34 @@ from .controles import proteger_defilement
 class SelecteurCategories(QWidget):
     modifie = Signal()
 
-    def __init__(self, categories: dict, libelle_libre: str):
+    def __init__(
+        self,
+        categories: dict,
+        libelle_libre: str,
+        *,
+        etirer: bool = False,
+        recherches: dict | None = None,
+        exclusif: bool = False,
+        avec_libre: bool = True,
+    ):
         super().__init__()
         self._connus = set(aplatir(categories))
         self._garde = False
+        self._exclusif = exclusif
+        self._avec_libre = avec_libre
+        self._recherches: dict[str, str] = {}
+        for nom, formes in (recherches or {}).items():
+            self._recherches[str(nom)] = " ".join(str(forme) for forme in formes).lower()
         self.filtre = QLineEdit()
         self.filtre.setPlaceholderText("Chercher…")
         self.arbre = QTreeWidget()
         self.arbre.setHeaderHidden(True)
         self.arbre.setMinimumHeight(180)
-        self.arbre.setMaximumHeight(260)
+        if etirer:
+            self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+            self.arbre.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        else:
+            self.arbre.setMaximumHeight(260)
         self.arbre.setUniformRowHeights(True)
         self.arbre.setDragEnabled(False)
         self.arbre.setAcceptDrops(False)
@@ -53,9 +72,11 @@ class SelecteurCategories(QWidget):
         self.libre = QLineEdit()
         self.libre.setPlaceholderText("Plusieurs valeurs, séparées par des virgules")
         self.libre.setVisible(False)
-        self.libre_coche.toggled.connect(self.libre.setVisible)
-        self.libre.textChanged.connect(self._sur_libre)
-        self.libre_coche.toggled.connect(self._sur_libre)
+        self.libre_coche.setVisible(avec_libre)
+        if avec_libre:
+            self.libre_coche.toggled.connect(self.libre.setVisible)
+            self.libre.textChanged.connect(self._sur_libre)
+            self.libre_coche.toggled.connect(self._sur_libre)
         self.filtre.textChanged.connect(self._filtrer)
         note = QLabel("Cochez chaque élément. Le titre de la catégorie ne sélectionne rien.")
         note.setObjectName("discret")
@@ -64,7 +85,7 @@ class SelecteurCategories(QWidget):
         disposition.setContentsMargins(0, 0, 0, 0)
         disposition.addWidget(self.filtre)
         disposition.addWidget(note)
-        disposition.addWidget(self.arbre)
+        disposition.addWidget(self.arbre, 1 if etirer else 0)
         disposition.addWidget(self.libre_coche)
         disposition.addWidget(self.libre)
 
@@ -92,19 +113,30 @@ class SelecteurCategories(QWidget):
         autres = [valeur for valeur in voulus if valeur not in self._connus]
         self._garde = True
         try:
+            garde_une = False
             for i in range(self.arbre.topLevelItemCount()):
                 parent = self.arbre.topLevelItem(i)
                 for j in range(parent.childCount()):
                     enfant = parent.child(j)
-                    etat = (
-                        Qt.CheckState.Checked
-                        if enfant.text(0) in voulus
-                        else Qt.CheckState.Unchecked
-                    )
+                    voulu = enfant.text(0) in voulus
+                    if self._exclusif:
+                        if voulu and not garde_une:
+                            etat = Qt.CheckState.Checked
+                            garde_une = True
+                        else:
+                            etat = Qt.CheckState.Unchecked
+                    else:
+                        etat = (
+                            Qt.CheckState.Checked if voulu else Qt.CheckState.Unchecked
+                        )
                     enfant.setCheckState(0, etat)
                 self._maj_compteur(parent)
-            self.libre_coche.setChecked(bool(autres))
-            self.libre.setText(", ".join(autres))
+            if self._avec_libre:
+                self.libre_coche.setChecked(bool(autres))
+                self.libre.setText(", ".join(autres))
+            else:
+                self.libre_coche.setChecked(False)
+                self.libre.clear()
         finally:
             self._garde = False
         self.modifie.emit()
@@ -122,6 +154,14 @@ class SelecteurCategories(QWidget):
             return
         self._garde = True
         try:
+            if self._exclusif and item.checkState(0) == Qt.CheckState.Checked:
+                for i in range(self.arbre.topLevelItemCount()):
+                    parent = self.arbre.topLevelItem(i)
+                    for j in range(parent.childCount()):
+                        enfant = parent.child(j)
+                        if enfant is not item and enfant.checkState(0) == Qt.CheckState.Checked:
+                            enfant.setCheckState(0, Qt.CheckState.Unchecked)
+                    self._maj_compteur(parent)
             self._maj_compteur(item.parent())
         finally:
             self._garde = False
@@ -146,7 +186,13 @@ class SelecteurCategories(QWidget):
             visible = False
             for j in range(parent.childCount()):
                 enfant = parent.child(j)
-                ok = (not cherche) or categorie_ok or cherche in enfant.text(0).lower()
+                extra = self._recherches.get(enfant.text(0), "")
+                ok = (
+                    (not cherche)
+                    or categorie_ok
+                    or cherche in enfant.text(0).lower()
+                    or (extra and cherche in extra)
+                )
                 enfant.setHidden(not ok)
                 visible = visible or ok
             parent.setHidden(not visible)

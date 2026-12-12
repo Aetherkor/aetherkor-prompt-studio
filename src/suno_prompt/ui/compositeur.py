@@ -29,6 +29,7 @@ from ..core.catalogues import (
     longueurs,
     musique,
     obtenir_fournisseur,
+    recherches_catalogue,
     styles,
 )
 from ..core.cout import date_tarifs
@@ -219,11 +220,21 @@ class Compositeur(QWidget):
         self.enrichir = QCheckBox("Enrichir les paroles avec le prompt de style")
         self.enrichir.setChecked(True)
 
-        self.styles = SelecteurCategories(styles(), "Ajouter des styles libres")
+        self.styles = SelecteurCategories(
+            styles(),
+            "Ajouter des styles libres",
+            etirer=True,
+            recherches=recherches_catalogue("styles"),
+        )
         self.exclude = QLineEdit()
         self.exclude.setPlaceholderText("Par exemple : voix criée, guitare saturée")
         self.references = QCheckBox("Inclure des références d'artistes")
-        self.instruments = SelecteurCategories(instruments(), "Ajouter des instruments libres")
+        self.instruments = SelecteurCategories(
+            instruments(),
+            "Ajouter des instruments libres",
+            etirer=True,
+            recherches=recherches_catalogue("instruments"),
+        )
         self._silence_instruments = False
         self._instruments_vus: list[str] = []
         self.note_instruments = QLabel()
@@ -389,9 +400,10 @@ class Compositeur(QWidget):
         langue_layout.addWidget(self.enrichir)
 
         styles = QWidget()
+        styles.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
         styles_layout = QVBoxLayout(styles)
         styles_layout.setContentsMargins(0, 0, 0, 0)
-        styles_layout.addWidget(self.styles)
+        styles_layout.addWidget(self.styles, 1)
         styles_layout.addWidget(QLabel("À éviter"))
         styles_layout.addWidget(self.exclude)
         self.note_sens = QLabel()
@@ -473,7 +485,9 @@ class Compositeur(QWidget):
                 lambda: not self.styles.valeurs()
                 and not self.exclude.text().strip()
                 and not self.references.isChecked(),
-            )
+                etirer=True,
+            ),
+            etirer=True,
         )
         page_instruments = self._empiler(
             self._groupe(
@@ -481,8 +495,10 @@ class Compositeur(QWidget):
                 self.instruments,
                 self.instruments.vider,
                 lambda: not self.instruments.valeurs(),
+                etirer=True,
             ),
             self.note_instruments,
+            etirer=True,
         )
         page_voix = self._empiler(self.note_instrumental, self.groupe_voix)
         page_musique = self._empiler(
@@ -691,14 +707,17 @@ class Compositeur(QWidget):
         finally:
             self._estimation_en_cours = False
 
-    def _empiler(self, *parties: QWidget) -> QWidget:
+    def _empiler(self, *parties: QWidget, etirer: bool = False) -> QWidget:
         page = QWidget()
+        if etirer:
+            page.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
         disposition = QVBoxLayout(page)
         disposition.setContentsMargins(8, 12, 8, 8)
         disposition.setSpacing(12)
-        for partie in parties:
-            disposition.addWidget(partie)
-        disposition.addStretch(1)
+        for index, partie in enumerate(parties):
+            disposition.addWidget(partie, 1 if etirer and index == 0 else 0)
+        if not etirer:
+            disposition.addStretch(1)
         return page
 
     def _zone_defilante(self, contenu: QWidget) -> QScrollArea:
@@ -709,9 +728,12 @@ class Compositeur(QWidget):
         zone.setWidget(contenu)
         return zone
 
-    def _groupe(self, titre: str, contenu: QWidget, reset, est_vide) -> QGroupBox:
+    def _groupe(self, titre: str, contenu: QWidget, reset, est_vide, *, etirer: bool = False) -> QGroupBox:
         groupe = QGroupBox(titre)
         groupe.setProperty("section", True)
+        if etirer:
+            groupe.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
+            contenu.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
         disposition = QVBoxLayout(groupe)
         entete = QHBoxLayout()
         libelle = QLabel(titre)
@@ -726,7 +748,7 @@ class Compositeur(QWidget):
         bouton.clicked.connect(_au_clic)
         entete.addWidget(bouton)
         disposition.addLayout(entete)
-        disposition.addWidget(contenu)
+        disposition.addWidget(contenu, 1 if etirer else 0)
         return groupe
 
     def _demander_reinitialisation(self, reset, est_vide) -> None:

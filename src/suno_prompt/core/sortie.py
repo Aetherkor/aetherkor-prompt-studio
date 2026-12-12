@@ -118,7 +118,7 @@ def _traductions_a_citer(exclude: str) -> list[str]:
         return []
     from .catalogues import (
         aplatir,
-        forme_anglaise,
+        formes_anglaises,
         instruments,
         structure_catalogue,
         styles,
@@ -138,14 +138,20 @@ def _traductions_a_citer(exclude: str) -> list[str]:
     ):
         for nom in noms:
             cle = " ".join(re.findall(r"[a-z0-9]+", _plier(str(nom))))
-            if cle not in parties:
+            formes = formes_anglaises(nom, domaine)
+            faces = {cle} if cle else set()
+            for forme in formes:
+                face = " ".join(re.findall(r"[a-z0-9]+", _plier(forme)))
+                if face:
+                    faces.add(face)
+            if not faces.intersection(parties):
                 continue
-            anglais = forme_anglaise(nom, domaine)
-            if not anglais or str(nom).strip().casefold() == anglais.casefold():
-                continue
-            ajouter(anglais)
-            for variante in variantes_de_nombre(anglais):
-                ajouter(variante)
+            for anglais in formes:
+                if not anglais or str(nom).strip().casefold() == anglais.casefold():
+                    continue
+                ajouter(anglais)
+                for variante in variantes_de_nombre(anglais):
+                    ajouter(variante)
     catalogue = structure_catalogue()
     for table in (
         catalogue.get("tags_voix") or {},
@@ -318,7 +324,7 @@ def _mots_de_libelle(exclude: str) -> list[str]:
     if not parties:
         return []
     mots_exclus = {mot for partie in parties for mot in partie.split()}
-    from .catalogues import aplatir, instruments, nom_anglais_instrument, structure_catalogue
+    from .catalogues import aplatir, formes_anglaises, instruments, nom_anglais_instrument, structure_catalogue
 
     catalogue = structure_catalogue()
     entrees: list[tuple[str, str]] = []
@@ -330,7 +336,12 @@ def _mots_de_libelle(exclude: str) -> list[str]:
     trouves: list[str] = []
     deja: set[str] = set()
     for libelle, anglais in entrees:
-        if not parties.intersection(_faces_libelle(libelle, anglais)):
+        faces = _faces_libelle(libelle, anglais)
+        for forme in formes_anglaises(libelle, "instruments"):
+            plie = _phrase_plise(forme)
+            if plie:
+                faces.add(plie)
+        if not parties.intersection(faces):
             continue
         for forme in _habituel_libelle(libelle, anglais):
             cle = forme.casefold()

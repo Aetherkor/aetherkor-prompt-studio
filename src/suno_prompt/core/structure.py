@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from .catalogues import (
     auto,
-    nom_anglais_instrument,
+    formes_anglaises,
     variantes_de_nombre,
     structure_catalogue,
     tonalite_autre,
@@ -239,18 +239,18 @@ def avertissements_structure(structure) -> list[str]:
 
 
 def _aiguilles_instrument(instrument: str) -> list[str]:
-    """Le nom du catalogue, sa forme anglaise, et le singulier ou le pluriel simple."""
+    """Le nom du catalogue, ses formes anglaises, et le singulier ou le pluriel simple."""
     nom = " ".join((instrument or "").split())
     if len(nom) < 2:
         return []
     aiguilles = [nom.casefold()]
-    anglais = nom_anglais_instrument(nom)
-    if not anglais or anglais.casefold() == nom.casefold():
-        return aiguilles
-    for forme in (anglais, *variantes_de_nombre(anglais)):
-        plie = forme.casefold()
-        if len(plie) >= 2 and plie not in aiguilles:
-            aiguilles.append(plie)
+    for forme in formes_anglaises(nom, "instruments"):
+        if not forme or forme.casefold() == nom.casefold():
+            continue
+        for variante in (forme, *variantes_de_nombre(forme)):
+            plie = variante.casefold()
+            if len(plie) >= 2 and plie not in aiguilles:
+                aiguilles.append(plie)
     return aiguilles
 
 

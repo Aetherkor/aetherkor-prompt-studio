@@ -25,29 +25,55 @@ def _lire(nom: str):
         return json.load(fichier)
 
 
-def _separer_entrees(nom: str) -> tuple[dict, dict]:
-    """Catégories de libellés, et la forme anglaise de chaque libellé.
+def _formes_aussi(extras, forme: str) -> list[str]:
+    """Autres formes anglaises, sans répéter la forme principale."""
+    if isinstance(extras, str):
+        brut = [extras]
+    elif isinstance(extras, list):
+        brut = extras
+    else:
+        return []
+    formes: list[str] = []
+    vus = {forme.casefold()} if forme else set()
+    for extra in brut:
+        texte = " ".join(str(extra).split())
+        if not texte or texte.casefold() in vus:
+            continue
+        vus.add(texte.casefold())
+        formes.append(texte)
+    return formes
 
-    Le fichier porte ``{"nom": "...", "anglais": "..."}``. ``nom`` est ce que
-    l'écran affiche et ce que les chansons enregistrent.
+
+def _separer_entrees(nom: str) -> tuple[dict, dict, dict]:
+    """Catégories de libellés, la forme anglaise, et les formes en plus.
+
+    Le fichier porte ``{"nom": "...", "anglais": "..."}``. ``aussi`` est une
+    liste facultative d'autres formes anglaises. ``nom`` est ce que l'écran
+    affiche et ce que les chansons enregistrent.
     """
     categories: dict[str, list[str]] = {}
     anglais: dict[str, str] = {}
+    aussi: dict[str, list[str]] = {}
     for categorie, items in _lire(nom).items():
         noms: list[str] = []
         for item in items:
             if isinstance(item, dict):
                 label = " ".join(str(item.get("nom") or "").split())
                 forme = " ".join(str(item.get("anglais") or "").split())
+                extras = item.get("aussi") or []
             else:
                 label = " ".join(str(item).split())
                 forme = ""
+                extras = []
             if not label:
                 continue
             noms.append(label)
             anglais[label.casefold()] = forme
+            formes = _formes_aussi(extras, forme)
+            if formes:
+                aussi[label.casefold()] = formes
         categories[categorie] = noms
-    return categories, anglais
+    return categories, anglais, aussi
 
 
 @lru_cache(maxsize=1)
@@ -76,6 +102,16 @@ def timbres() -> dict:
 
 
 @lru_cache(maxsize=1)
+def techniques() -> dict:
+    return _lire("techniques.json")
+
+
+@lru_cache(maxsize=1)
+def effets() -> dict:
+    return _lire("effets.json")
+
+
+@lru_cache(maxsize=1)
 def instruments() -> dict:
     return _instruments_separes()[0]
 
@@ -97,6 +133,45 @@ def forme_anglaise(nom: str, domaine: str) -> str:
 def nom_anglais_instrument(nom: str) -> str:
     """Forme anglaise de l'instrument. Le libellé affiché reste le champ « nom »."""
     return forme_anglaise(nom, "instruments")
+
+
+def formes_anglaises(nom: str, domaine: str) -> list[str]:
+    """Forme anglaise principale, puis les formes en plus. Vide si le libellé est inconnu."""
+    cherche = " ".join(str(nom or "").split()).casefold()
+    if not cherche:
+        return []
+    if domaine == "styles":
+        separes = _styles_separes()
+    elif domaine == "instruments":
+        separes = _instruments_separes()
+    else:
+        return []
+    if cherche not in separes[1] and cherche not in separes[2]:
+        return []
+    resultat: list[str] = []
+    primaire = separes[1].get(cherche, "")
+    if primaire:
+        resultat.append(primaire)
+    for extra in separes[2].get(cherche, []):
+        if extra.casefold() not in {forme.casefold() for forme in resultat}:
+            resultat.append(extra)
+    return resultat
+
+
+def recherches_catalogue(domaine: str) -> dict[str, list[str]]:
+    """Formes anglaises à retrouver dans le filtre, pour chaque libellé."""
+    if domaine == "styles":
+        noms = aplatir(styles())
+    elif domaine == "instruments":
+        noms = aplatir(instruments())
+    else:
+        return {}
+    table: dict[str, list[str]] = {}
+    for nom in noms:
+        formes = formes_anglaises(nom, domaine)
+        if formes:
+            table[nom] = formes
+    return table
 
 
 def variantes_de_nombre(forme: str) -> list[str]:
@@ -162,6 +237,8 @@ def recharger() -> None:
         _styles_separes,
         voix_types,
         timbres,
+        techniques,
+        effets,
         instruments,
         _instruments_separes,
         langues,

@@ -1,0 +1,17 @@
+{
+  "Ligne": [
+    "Legato",
+    "Staccato",
+    "Portamento",
+    "Melisma",
+    "Glissando",
+    "Trill"
+  ],
+  "Couches": [
+    "Harmonies",
+    "Ad-libs",
+    "Unison",
+    "Doubling",
+    "Call and response"
+  ]
+}

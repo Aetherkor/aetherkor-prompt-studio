@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..core.catalogues import effets, techniques
 from ..core.modeles import VoixNommee
 from ..core.voix import (
     categories_facon,
@@ -24,7 +25,6 @@ from ..core.voix import (
     cle_est_choeur,
     libelle_voix,
 )
-from .controles import ComboFixe
 from .selecteur import SelecteurCategories
 
 
@@ -37,9 +37,10 @@ class ListeValeurs(QWidget):
 
     modifie = Signal()
 
-    def __init__(self, categories: dict | None = None, parent=None):
+    def __init__(self, categories: dict | None = None, parent=None, *, unique: bool = False):
         super().__init__(parent)
         self._categories = categories
+        self._unique = unique
         self._valeurs: list[str] = []
         self._garde = False
         self._lignes = QVBoxLayout()
@@ -80,9 +81,16 @@ class ListeValeurs(QWidget):
     def _ajouter_autre(self) -> None:
         texte = _propre(self.autre.text())
         self.autre.clear()
-        if not texte or texte in self._valeurs:
+        if not texte:
             return
-        self._valeurs.append(texte)
+        if self._unique:
+            if self._valeurs == [texte]:
+                return
+            self._valeurs = [texte]
+        else:
+            if texte in self._valeurs:
+                return
+            self._valeurs.append(texte)
         self._peindre()
         self.modifie.emit()
 
@@ -118,8 +126,17 @@ class ListeValeurs(QWidget):
             return
         dialogue = QDialog(self)
         dialogue.setWindowTitle("Choisir")
-        selecteur = SelecteurCategories(self._categories, "Ajouter des valeurs libres")
-        selecteur.definir(self._valeurs)
+        selecteur = SelecteurCategories(
+            self._categories,
+            "Ajouter des valeurs libres",
+            exclusif=self._unique,
+            avec_libre=not self._unique,
+        )
+        connus = {nom for noms in self._categories.values() for nom in noms}
+        if self._unique:
+            selecteur.definir([valeur for valeur in self._valeurs if valeur in connus])
+        else:
+            selecteur.definir(self._valeurs)
         boutons = QHBoxLayout()
         annuler = QPushButton("Annuler")
         valider = QPushButton("Choisir")
@@ -135,6 +152,15 @@ class ListeValeurs(QWidget):
         if dialogue.exec() != QDialog.DialogCode.Accepted:
             return
         choisis = list(selecteur.valeurs())
+        if self._unique:
+            if choisis:
+                self.definir(choisis[:1])
+            elif any(valeur in connus for valeur in self._valeurs):
+                self.definir([])
+            else:
+                return
+            self.modifie.emit()
+            return
         for valeur in self._valeurs:
             if "," in valeur and valeur not in choisis:
                 choisis.append(valeur)
@@ -176,23 +202,11 @@ class CarteVoix(QFrame):
         self.balise = QLineEdit()
         self.balise.setPlaceholderText("Mot court")
         self.balise.setMinimumWidth(0)
-        self.qui = ComboFixe()
-        self.qui.setMinimumWidth(0)
-        self.qui.addItem("—", "")
-        for categorie, noms in categories_qui().items():
-            self.qui.addItem(categorie, "")
-            entete = self.qui.model().item(self.qui.count() - 1)
-            if entete is not None:
-                entete.setEnabled(False)
-            for nom in noms:
-                self.qui.addItem(nom, nom)
-        self.qui_autre = QLineEdit()
-        self.qui_autre.setPlaceholderText("Autre")
-        self.qui_autre.setMinimumWidth(0)
+        self.qui = ListeValeurs(categories_qui(), unique=True)
         self.facon = ListeValeurs(categories_facon())
         self.timbres = ListeValeurs(categories_timbres())
-        self.techniques = ListeValeurs()
-        self.effets = ListeValeurs()
+        self.techniques = ListeValeurs(techniques())
+        self.effets = ListeValeurs(effets())
         self.libre = QLineEdit()
         self.libre.setPlaceholderText("Indication libre, en anglais")
         self.libre.setMinimumWidth(0)
@@ -205,7 +219,6 @@ class CarteVoix(QFrame):
         formulaire.addRow("Nom", self.nom)
         formulaire.addRow("Balise", self.balise)
         formulaire.addRow("Qui", self.qui)
-        formulaire.addRow("Autre", self.qui_autre)
         formulaire.addRow("Façon", self.facon)
         formulaire.addRow("Timbres", self.timbres)
         formulaire.addRow("Techniques", self.techniques)
@@ -220,8 +233,7 @@ class CarteVoix(QFrame):
 
         self.nom.textChanged.connect(self._sur_nom)
         self.balise.textChanged.connect(self._sur_balise)
-        self.qui.currentIndexChanged.connect(self._sur_qui_combo)
-        self.qui_autre.textChanged.connect(self._sur_qui_autre)
+        self.qui.modifie.connect(self._sur_qui)
         self.facon.modifie.connect(self.modifie.emit)
         self.timbres.modifie.connect(self.modifie.emit)
         self.techniques.modifie.connect(self.modifie.emit)
@@ -230,10 +242,8 @@ class CarteVoix(QFrame):
         self.rafraichir_titre()
 
     def qui_texte(self) -> str:
-        libre = _propre(self.qui_autre.text())
-        if libre:
-            return libre
-        return _propre(self.qui.currentData() or "")
+        valeurs = self.qui.valeurs()
+        return valeurs[0] if valeurs else ""
 
     def vers_voix(self) -> VoixNommee:
         voix = VoixNommee(
@@ -313,13 +323,13 @@ class CarteVoix(QFrame):
 
     def _poser_qui(self, valeur: str) -> None:
         texte = _propre(valeur)
-        index = self.qui.findData(texte) if texte else 0
-        if texte and index > 0:
-            self.qui.setCurrentIndex(index)
-            self.qui_autre.clear()
+        self.qui.definir([texte] if texte else [])
+
+    def _sur_qui(self, *_args) -> None:
+        if self._garde:
             return
-        self.qui.setCurrentIndex(0)
-        self.qui_autre.setText(texte)
+        self.rafraichir_titre()
+        self.modifie.emit()
 
     def _sur_nom(self, *_args) -> None:
         if self._garde:
@@ -341,26 +351,6 @@ class CarteVoix(QFrame):
         if self._garde:
             return
         self._balise_copiee = True
-        self.modifie.emit()
-
-    def _sur_qui_combo(self, *_args) -> None:
-        if self._garde:
-            return
-        if _propre(self.qui.currentData() or ""):
-            self._garde = True
-            self.qui_autre.clear()
-            self._garde = False
-        self.rafraichir_titre()
-        self.modifie.emit()
-
-    def _sur_qui_autre(self, *_args) -> None:
-        if self._garde:
-            return
-        if _propre(self.qui_autre.text()):
-            self._garde = True
-            self.qui.setCurrentIndex(0)
-            self._garde = False
-        self.rafraichir_titre()
         self.modifie.emit()
 
 

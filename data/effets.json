@@ -1,0 +1,24 @@
+{
+  "Espace": [
+    "Reverb",
+    "Hall",
+    "Room",
+    "Plate",
+    "Delay",
+    "Echo"
+  ],
+  "Couleur": [
+    "Distortion",
+    "Saturation",
+    "Vocal chorus",
+    "Flanger",
+    "Phaser"
+  ],
+  "Traitement": [
+    "Autotune",
+    "Telephone",
+    "Tape",
+    "Lo-fi",
+    "Filter"
+  ]
+}

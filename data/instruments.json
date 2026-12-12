@@ -69,6 +69,10 @@
       "anglais": "909"
     },
     {
+      "nom": "Kick",
+      "anglais": "kick drum"
+    },
+    {
       "nom": "Cajon",
       "anglais": "cajon"
     },
@@ -198,7 +202,8 @@
     },
     {
       "nom": "Contrebasse",
-      "anglais": "upright bass"
+      "anglais": "upright bass",
+      "aussi": ["double bass"]
     },
     {
       "nom": "Quatuor à cordes",
@@ -359,10 +364,6 @@
       "anglais": "modular synth"
     },
     {
-      "nom": "Kick",
-      "anglais": "kick"
-    },
-    {
       "nom": "Screech",
       "anglais": "screech"
     },
@@ -392,7 +393,7 @@
     },
     {
       "nom": "Impact",
-      "anglais": "impact"
+      "anglais": "impact hit"
     },
     {
       "nom": "Vocal chops",

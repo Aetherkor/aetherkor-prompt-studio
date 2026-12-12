@@ -10,7 +10,9 @@
   },
   "instruments": {
     "Alto": "Alto (violon alto)",
-    "Upright bass": "Contrebasse"
+    "Upright bass": "Contrebasse",
+    "Double bass": "Contrebasse",
+    "double bass": "Contrebasse"
   },
   "ambigus": [
     {
