@@ -11,7 +11,9 @@ from .catalogues import (
     max_caracteres_style,
     musique,
     structure_catalogue,
+    effets,
     styles,
+    techniques,
     timbres,
     voix_types,
 )
@@ -92,6 +94,16 @@ PRINCIPE_PAROLES_DU_THEME = (
 PRINCIPE_THEME_PROPOSE = (
     "Quand un nouveau thème est proposé, les passages de paroles écrits par "
     "l'utilisateur sont repris mot pour mot ou laissés tels quels, jamais résumés ni tronqués."
+)
+PRINCIPE_THEME_CLAIR = (
+    "Quand l'idée est écrite vite ou avec des fautes, propose « theme » : "
+    "la même idée, les mêmes faits et le même sujet, dans un français clair "
+    "et en quelques phrases. Une idée déjà nette peut rester sans nouvelle clé « theme ». "
+    "Les phrases entre guillemets et les paroles déjà écrites dans le thème restent mot pour mot."
+)
+PRINCIPE_TECHNIQUES_EFFETS = (
+    "Une technique ou un effet entre sur une voix quand il la rend plus juste "
+    "pour ce morceau. Quelques valeurs suffisent. Une voix peut n'en avoir aucun."
 )
 
 
@@ -1252,6 +1264,7 @@ def _systeme_assistant(
         f"- {PRINCIPE_CONTRAINTE_REMPLACEE}\n"
         f"- {PRINCIPE_PAROLES_DU_THEME}\n"
         f"- {PRINCIPE_THEME_PROPOSE}\n"
+        f"- {PRINCIPE_THEME_CLAIR}\n"
         "- Réponds en français, avec des phrases courtes et simples.\n"
         + _bloc_questions(questions_actives, tours, autres_questions)
         + "- Tiens compte des réglages actuels ci-dessous : garde ce "
@@ -1296,9 +1309,13 @@ def _systeme_assistant(
         "Mets seulement les clés "
         "que tu veux régler. « voix_sans_paroles » est vrai quand la voix chante des "
         "sons et pas des mots ; ce n'est pas l'instrumental, qui n'a aucune voix. "
-        "« personnages » décrit les voix nommées : nom, balise, qui, facon, timbres. "
-        "Le nom est libre. qui et facon viennent d'abord des choix conseillés. "
-        "Une autre valeur courte est gardée et signalée. Sans nom dans l'idée, "
+        "« personnages » décrit les voix nommées : nom, balise, qui, facon, timbres, "
+        "techniques, effets. "
+        "Le nom est libre. qui, facon, timbres, techniques et effets viennent d'abord "
+        "des choix conseillés. "
+        "Une autre valeur courte est gardée et signalée. "
+        f"{PRINCIPE_TECHNIQUES_EFFETS} "
+        "Sans nom dans l'idée, "
         "nom et balise restent vides. Une voix simple reste un type. "
         "Quand des cartes existent déjà, passe par personnages : une carte à la fois. "
         "Un morceau instrumental n'ajoute pas de voix. "
@@ -1341,6 +1358,8 @@ def _systeme_assistant(
         f"Choix conseillés — instruments : {', '.join(aplatir(instruments()))}\n"
         f"Choix conseillés — types de voix : {', '.join(aplatir(voix_types()))}\n"
         f"Choix conseillés — timbres : {', '.join(aplatir(timbres()))}\n"
+        f"Choix conseillés — techniques : {', '.join(aplatir(techniques()))}\n"
+        f"Choix conseillés — effets : {', '.join(aplatir(effets()))}\n"
         f"Choix conseillés — tonalités : {', '.join(donnees_musique['tonalites'])}, ou Auto\n"
         f"Choix conseillés — modes : {', '.join(donnees_musique['modes'])}\n"
         f"Choix conseillés — signatures : {', '.join(donnees_musique['signatures'])}\n"

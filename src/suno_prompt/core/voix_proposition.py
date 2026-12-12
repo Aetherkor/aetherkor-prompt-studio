@@ -6,7 +6,7 @@ import copy
 import re
 from dataclasses import dataclass, field
 
-from .catalogues import voix_types
+from .catalogues import effets, techniques, voix_types
 from .modeles import Section, VoixNommee
 from .structure import aligner_lignes_liste, libelle_alternance
 from .texte import cle_section
@@ -200,6 +200,8 @@ def assainir_personnages(valeur) -> list[dict]:
     qui = _plat(categories_qui())
     facon = _plat(categories_facon())
     timbres = _plat(categories_timbres())
+    techniques_plat = _plat(techniques())
+    effets_plat = _plat(effets())
     resultat: list[dict] = []
     noms_vus: set[str] = set()
     for item in valeur:
@@ -220,16 +222,31 @@ def assainir_personnages(valeur) -> list[dict]:
         qui_texte = _aligner_texte(brut_qui, qui)
         facons = _aligner_liste(item.get("facon"), facon)
         timbre = _aligner_liste(item.get("timbres"), timbres)
+        techniques_liste = _aligner_liste(item.get("techniques"), techniques_plat)
+        effets_liste = _aligner_liste(item.get("effets"), effets_plat)
         carte = {
             "nom": nom,
             "balise": balise,
             "qui": qui_texte,
             "facon": facons,
             "timbres": timbre,
+            "techniques": techniques_liste,
+            "effets": effets_liste,
         }
         if _pli(item.get("effectif")) == "plusieurs":
             carte["effectif"] = "plusieurs"
-        if not any((nom, balise, qui_texte, facons, timbre, carte.get("effectif"))):
+        if not any(
+            (
+                nom,
+                balise,
+                qui_texte,
+                facons,
+                timbre,
+                techniques_liste,
+                effets_liste,
+                carte.get("effectif"),
+            )
+        ):
             continue
         resultat.append(carte)
     return resultat
@@ -468,6 +485,8 @@ def ajouter_une(projet, carte: dict) -> VoixNommee | None:
         qui=_propre(carte.get("qui")),
         facon=list(carte.get("facon") or []),
         timbres=list(carte.get("timbres") or []),
+        techniques=list(carte.get("techniques") or []),
+        effets=list(carte.get("effets") or []),
         effectif="plusieurs" if carte.get("effectif") == "plusieurs" else "",
     )
     projet.voix.append(voix)
@@ -556,6 +575,10 @@ def _details_carte(carte: dict) -> str:
         morceaux.append(", ".join(carte["facon"]))
     if carte.get("timbres"):
         morceaux.append(", ".join(carte["timbres"]))
+    if carte.get("techniques"):
+        morceaux.append(", ".join(carte["techniques"]))
+    if carte.get("effets"):
+        morceaux.append(", ".join(carte["effets"]))
     return ", ".join(morceaux)
 
 
@@ -571,6 +594,8 @@ def _hors_carte(carte: dict) -> list[str]:
         hors.extend(_hors_de([carte["qui"]], _plat(categories_qui())))
     hors.extend(_hors_de(carte.get("facon"), _plat(categories_facon())))
     hors.extend(_hors_de(carte.get("timbres"), _plat(categories_timbres())))
+    hors.extend(_hors_de(carte.get("techniques"), _plat(techniques())))
+    hors.extend(_hors_de(carte.get("effets"), _plat(effets())))
     return hors
 
 
@@ -703,10 +728,25 @@ def _ligne_modification(voix: VoixNommee, carte: dict):
         nouveau["timbres"] = list(carte["timbres"])
         ancien.append(", ".join(voix.timbres) if voix.timbres else "vide")
         apres.append(", ".join(nouveau["timbres"]))
+    if carte.get("techniques") and [_pli(item) for item in carte["techniques"]] != [
+        _pli(item) for item in voix.techniques
+    ]:
+        nouveau["techniques"] = list(carte["techniques"])
+        ancien.append(", ".join(voix.techniques) if voix.techniques else "vide")
+        apres.append(", ".join(nouveau["techniques"]))
+    if carte.get("effets") and [_pli(item) for item in carte["effets"]] != [_pli(item) for item in voix.effets]:
+        nouveau["effets"] = list(carte["effets"])
+        ancien.append(", ".join(voix.effets) if voix.effets else "vide")
+        apres.append(", ".join(nouveau["effets"]))
     if len(nouveau) == 1:
         return None
     texte = f"{libelle_voix(voix)} : {', '.join(ancien)} → {', '.join(apres)}"
-    hors = _hors_carte({cle: nouveau.get(cle, carte.get(cle)) for cle in ("qui", "facon", "timbres")})
+    hors = _hors_carte(
+        {
+            cle: nouveau.get(cle, carte.get(cle))
+            for cle in ("qui", "facon", "timbres", "techniques", "effets")
+        }
+    )
     if hors:
         texte += _mention(hors)
     return Changement("voix_modifiee", voix.vers_dict(), nouveau, texte)
@@ -1034,6 +1074,10 @@ def appliquer_voix_modifiee(projet, nouveau: dict) -> None:
             voix.facon = list(nouveau["facon"])
         if nouveau.get("timbres"):
             voix.timbres = list(nouveau["timbres"])
+        if nouveau.get("techniques"):
+            voix.techniques = list(nouveau["techniques"])
+        if nouveau.get("effets"):
+            voix.effets = list(nouveau["effets"])
         break
     for valeur in nouveau.get("hors") or []:
         texte = _propre(valeur)
