@@ -761,13 +761,14 @@ def test_les_repliques_decrites_dans_le_prompt_de_paroles():
         ],
     )
     systeme = messages_paroles(projet)[0]["content"]
-    assert "[Verse 1: Santa]" in systeme
-    assert "[Groot]" in systeme
+    assert "[Verse 1: Santa, Male Vocal]" in systeme
+    assert "[Groot, Male Vocal]" in systeme
+    assert "[Groot] [Male Vocal]" not in systeme
     assert "Santa (2)" in systeme
     assert "Groot (2)" in systeme
     assert "4 lignes" in systeme
     assert "alternance toutes les 2 lignes" in systeme
-    assert "[Chorus: Santa]" in systeme
+    assert "[Chorus: Santa, Male Vocal]" in systeme
     retouche = messages_retouche_paroles(projet, "", ["Verse 1"], "raccourcis")[0]["content"]
     assert "Santa (2)" in retouche
     assert "Groot (2)" in retouche
@@ -787,7 +788,7 @@ def test_un_couplet_sans_numero_n_est_pas_renomme():
         ],
     )
     systeme = messages_paroles(projet)[0]["content"]
-    assert systeme.count("[Verse: Santa]") == 1
+    assert systeme.count("[Verse: Santa, Male Vocal]") == 1
     assert systeme.count("[Verse: Groot]") == 1
     assert "[Verse 1:" not in systeme
 
@@ -813,9 +814,8 @@ def test_une_balise_de_section_reste_sur_le_tag():
     )
     systeme = messages_paroles(projet)[0]["content"]
     assert "[Verse: Santa]" in systeme
-    assert "chantées par Bridge" in systeme
+    assert "[Verse: Bridge]" in systeme
     assert "[Bridge]" not in systeme
-    assert "[Verse: Bridge]" not in systeme
 
 
 def test_les_tags_d_ensemble_voix_et_choeur():

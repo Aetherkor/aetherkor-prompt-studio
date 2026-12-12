@@ -11,7 +11,7 @@ from .catalogues import (
 )
 from .modeles import Section
 from .texte import cle_section, indication_anglaise_courte, mot_ouvre_une_section
-from .voix import mot_balise_voix
+from .voix import balise_voix, mot_balise_voix, tag_anglais
 
 
 def normaliser_structure(structure) -> list[Section]:
@@ -138,6 +138,10 @@ def construire_tags_section(section: Section) -> list[str]:
         ajouter(tags_voix.get(voix, tags_timbre.get(voix, voix)))
     for segment in (section.voix_libre or "").split(","):
         libre = " ".join(segment.split())
+        traduit = tag_anglais(libre)
+        if traduit:
+            ajouter(traduit)
+            continue
         if indication_anglaise_courte(libre):
             ajouter(libre)
     if section.vocal in tags_vocal:
@@ -502,17 +506,40 @@ def precision_repliques(section, projet) -> str:
     return ""
 
 
+def _balise_pour(cle: str, projet) -> str:
+    """Balise anglaise de la carte. Sans carte, Voice N ou la clé."""
+    voix = _index_voix(projet).get(cle)
+    if voix is not None:
+        return balise_voix(voix)
+    if str(cle).strip() in {"1", "2"}:
+        return f"Voice {str(cle).strip()}"
+    return str(cle).strip()
+
+
+def _balises_citees(section, projet) -> list[str]:
+    mots = []
+    for cle in section.voix_citees or []:
+        mot = _balise_pour(cle, projet)
+        if mot and mot not in mots:
+            mots.append(mot)
+    return mots
+
+
+def _ouvre_section_voix(mot: str) -> bool:
+    """Vrai si le premier mot de la balise ouvrirait une section à lui seul."""
+    tete = mot.split(",", 1)[0].strip()
+    return mot_ouvre_une_section(tete) or mot_ouvre_une_section(mot)
+
+
 def _marque_voix(nom_section: str, mot: str, premiere: bool) -> str:
-    """Le tag à écrire. Un nom de section ne s'écrit jamais seul sur une ligne."""
-    if premiere:
+    """Le tag à écrire. Un nom de section reste après les deux-points."""
+    if premiere or _ouvre_section_voix(mot):
         return f"[{nom_section}: {mot}]"
-    if mot_ouvre_une_section(mot):
-        return ""
     return f"[{mot}]"
 
 
 def _forme_alternance(nom: str, section, projet) -> str:
-    mots = _mots_cites(section, projet)
+    mots = _balises_citees(section, projet)
     if not mots:
         return ""
     nombre = _nombre_relique(section.repliques.get("lignes", 2))
@@ -524,10 +551,7 @@ def _forme_alternance(nom: str, section, projet) -> str:
             morceaux.append(f"puis {marque}")
             morceaux.append(f"puis {nombre} {mot_ligne} chantées")
         else:
-            morceaux.append(
-                f"puis {nombre} {mot_ligne} chantées par {mot}, "
-                "ce mot restant dans le tag de section"
-            )
+            morceaux.append(f"puis {nombre} {mot_ligne} chantées")
     fin = libelle_alternance(nombre)
     if nombre != 1:
         fin = fin[0].upper() + fin[1:]
@@ -545,7 +569,7 @@ def _forme_liste(nom: str, repliques, projet) -> str:
         cle = " ".join(str(item.get("voix") or "").split())
         if not cle:
             continue
-        mot = mot_pour_citation(cle, projet)
+        mot = _balise_pour(cle, projet)
         nombre = _nombre_relique(item.get("lignes", 2))
         if premiere:
             morceaux.append(f"[{nom}: {mot}] ({nombre} {_mot_lignes(nombre)})")
@@ -555,10 +579,7 @@ def _forme_liste(nom: str, repliques, projet) -> str:
         if marque:
             morceaux.append(f"puis {marque} ({nombre} {_mot_lignes(nombre)})")
         else:
-            morceaux.append(
-                f"puis {nombre} {_mot_lignes(nombre)} chantées par {mot}, "
-                "ce mot restant dans le tag de section"
-            )
+            morceaux.append(f"puis {nombre} {_mot_lignes(nombre)} chantées")
     return ", ".join(morceaux)
 
 
@@ -574,7 +595,7 @@ def forme_balises_section(section, projet) -> str:
         return _forme_liste(nom, repliques, projet)
     if _est_alternance(repliques):
         return _forme_alternance(nom, section, projet)
-    mots = _mots_cites(section, projet)
+    mots = _balises_citees(section, projet)
     if str(repliques or "").strip() == "ensemble":
         if len(mots) >= 2:
             return f"[{nom}: {' & '.join(mots)}]"
@@ -587,11 +608,14 @@ def forme_balises_section(section, projet) -> str:
 
 
 PRINCIPE_VOIX_DANS_LA_BALISE = (
-    "Le mot du personnage choisi par l'utilisateur va dans la balise de voix : "
-    "après les deux-points du tag de section pour la première voix, "
-    "ou seul entre crochets quand la voix change. "
+    "Chaque personnage porte sa balise sur ses répliques : "
+    "son nom s'il en a un, puis son type, toutes ses façons, ses timbres "
+    "et ses techniques, en anglais, dans un seul crochet. "
+    "La première voix de la section s'écrit après les deux-points du tag de section. "
+    "Quand la voix change, sa balise ouvre une nouvelle ligne. "
+    "Une ligne vide sépare deux sections, et deux changements de voix. "
+    "La balise est suivie tout de suite de sa première ligne chantée, sans ligne vide. "
     "Les lignes chantées ne contiennent que ce qu'on entend. "
-    "Les balises anglaises à côté disent comment on chante. "
     "Un mot de voix qui est aussi un nom de section reste après les deux-points "
     "du tag de section : il n'ouvre pas une ligne à lui seul."
 )
@@ -673,6 +697,18 @@ def relation_des_voix(projet) -> str:
     if contraste:
         morceaux.append("contraste")
     return "; ".join(morceaux)
+
+
+def caracteriser_personnages(projet) -> str:
+    """Chaque voix, en anglais, pour que le style Suno les sépare."""
+    mots = []
+    for personne in getattr(projet, "voix", None) or []:
+        mot = balise_voix(personne)
+        if mot and mot not in mots:
+            mots.append(mot)
+    if not mots:
+        return ""
+    return "voix à distinguer : " + " ; ".join(mots)
 
 
 def decrire_personnages(projet) -> str:

@@ -12,7 +12,7 @@ from suno_prompt.core.prompts import (
     messages_style,
     messages_titre,
 )
-from suno_prompt.core.texte import decouper_sections
+from suno_prompt.core.texte import decouper_sections, mettre_en_forme_paroles
 from suno_prompt.core.modeles import VoixNommee
 from suno_prompt.core.versions import (
     HistoriqueVersions,
@@ -513,7 +513,7 @@ def test_annuler_dans_la_fenetre_revient_a_la_premiere_version(qapp, tmp_path):
     assert _attendre(qapp, lambda: "Enregistré automatiquement" in fenetre.compositeur.banniere.text())
     resultats = fenetre.compositeur.resultats
     premiere = resultats.paroles.toPlainText()
-    assert premiere == CHANSON
+    assert premiere == mettre_en_forme_paroles(CHANSON)
     assert premiere == fenetre._historique.versions[0].paroles
     cout_depart = fenetre._resultat.cout_usd
     assert not resultats.bouton_annuler_version.isEnabled()
@@ -553,11 +553,15 @@ def test_annuler_dans_la_fenetre_revient_a_la_premiere_version(qapp, tmp_path):
         "structure": None,
     }
     fenetre.lancer_retouche(retouche)
-    assert _attendre(qapp, lambda: resultats.paroles.toPlainText() == APRES_GUERRE)
+    assert _attendre(
+        qapp, lambda: resultats.paroles.toPlainText() == mettre_en_forme_paroles(APRES_GUERRE)
+    )
     assert resultats.bouton_annuler_version.isEnabled()
     assert not fenetre.compositeur.bouton_annuler.isEnabled()
     fenetre.lancer_retouche(dict(retouche, consigne="refrain encore"))
-    assert _attendre(qapp, lambda: resultats.paroles.toPlainText() == APRES_ENCORE)
+    assert _attendre(
+        qapp, lambda: resultats.paroles.toPlainText() == mettre_en_forme_paroles(APRES_ENCORE)
+    )
     derniere = resultats.paroles.toPlainText()
     assert fenetre._resultat.cout_usd > cout_depart
     assert fenetre.compositeur.assistant.total.text() == "Discussion : —"

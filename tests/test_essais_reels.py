@@ -166,7 +166,13 @@ def test_paroles_bilingues_ne_declenchent_pas_de_relance():
     resultat = generer(projet_valide(), _client(transport))
     assert len(transport.requetes) == 2
     assert resultat.prompt_style == "dark pop, slow, female vocal"
-    assert resultat.paroles == paroles
+    assert resultat.paroles == (
+        "[Verse] [soft female vocal]\n"
+        "bonjour la nuit\n"
+        "\n"
+        "[Chorus] [soft female vocal]\n"
+        "hello the night"
+    )
     assert resultat.traduction == ""
     for requete in transport.requetes:
         assert "La réponse précédente" not in requete.messages[-1]["content"]

@@ -39,7 +39,7 @@ from ..core.sortie import (
     retirer_gabarits,
 )
 from ..core.structure import indices_vocalises, paroles_instrumentales
-from ..core.voix import orphelines_initiales, poser_champs_derives, voix_de_section
+from ..core.voix import orphelines_initiales, poser_champs_derives, tag_anglais, voix_de_section
 from ..core.texte import (
     aligner_balises,
     balises_contiennent_du_francais,
@@ -52,6 +52,7 @@ from ..core.texte import (
     garder_sections_vocales,
     integrer_structure,
     limiter_caracteres,
+    mettre_en_forme_paroles,
     nettoyer_paroles,
     nettoyer_style,
     nettoyer_titre,
@@ -470,6 +471,7 @@ def _produire_paroles(projet, client, prompt_style: str, etape, annule):
         avertissements.append(
             "Les paroles semblent coupées (plafond de tokens atteint)."
         )
+    paroles = mettre_en_forme_paroles(paroles, projet)
     return paroles, usages, etapes, avertissements, temperature_reduite, plafond
 
 
@@ -1547,7 +1549,7 @@ def _poser_interpretation(projet, _originaux, paires) -> list[str]:
             if champs.get("voix_libre"):
                 _ajouter_voix_libre(section, champs["voix_libre"])
             for facon in (champs.get("vocaux") or [])[1:]:
-                _ajouter_voix_libre(section, facon)
+                _ajouter_voix_libre(section, tag_anglais(facon) or facon)
             break
     return lues
 

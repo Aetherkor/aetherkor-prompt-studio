@@ -617,6 +617,171 @@ def nettoyer_paroles(texte: str | None) -> str:
     return propre.strip()
 
 
+def _mots_balise(texte: str) -> list[str]:
+    return [" ".join(part.split()) for part in (texte or "").split(",") if part.strip()]
+
+
+def _traduire_liste_balise(texte: str) -> str:
+    from .voix import traduire_mot_francais
+
+    morceaux = []
+    for mot in _mots_balise(texte):
+        morceaux.append(traduire_mot_francais(mot) or mot)
+    return ", ".join(morceaux)
+
+
+def _traduire_groupe_balise(groupe: str) -> str:
+    if ":" in groupe:
+        gauche, droite = groupe.split(":", 1)
+        droite_traduite = _traduire_liste_balise(droite)
+        if droite_traduite:
+            return f"{gauche.strip()}: {droite_traduite}"
+        return gauche.strip()
+    return _traduire_liste_balise(groupe)
+
+
+def _partie_voix_groupe(groupe: str) -> str:
+    if ":" in groupe and _est_nom_de_section(groupe.split(":", 1)[0]):
+        return groupe.split(":", 1)[1]
+    return groupe
+
+
+def _groupe_voix_connu(groupe: str) -> bool:
+    from .voix import tag_anglais
+
+    jetons = _mots_balise(_partie_voix_groupe(groupe))
+    return bool(jetons) and all(tag_anglais(jeton) for jeton in jetons)
+
+
+def _est_tete_section(groupe: str) -> bool:
+    return _est_nom_de_section(groupe.split(":", 1)[0])
+
+
+def _fusionner_groupes_balise(groupes: list[str]) -> list[str]:
+    """Plusieurs crochets de voix deviennent un seul. Une balise libre reste à part."""
+    from .voix import tag_anglais
+
+    if len(groupes) < 2 or not all(_groupe_voix_connu(groupe) for groupe in groupes[1:]):
+        return groupes
+    # [Verse] [Male Vocal] reste deux crochets. On regroupe à partir de trois,
+    # ou quand la ligne n'ouvre pas une section.
+    if _est_tete_section(groupes[0]) and len(groupes) < 3:
+        return groupes
+    suite: list[str] = []
+    for groupe in groupes[1:]:
+        for jeton in _mots_balise(_partie_voix_groupe(groupe)):
+            mot = tag_anglais(jeton) or jeton
+            if mot.casefold() not in {item.casefold() for item in suite}:
+                suite.append(mot)
+    tete = groupes[0]
+    if _est_tete_section(tete):
+        if ":" in tete:
+            gauche, droite = tete.split(":", 1)
+            mots = _mots_balise(droite)
+        else:
+            gauche, mots = tete.strip(), []
+        for mot in suite:
+            if mot.casefold() not in {item.casefold() for item in mots}:
+                mots.append(mot)
+        if mots:
+            return [f"{gauche.strip()}: {', '.join(mots)}"]
+        return [gauche.strip()]
+    mots = _mots_balise(tete)
+    for mot in suite:
+        if mot.casefold() not in {item.casefold() for item in mots}:
+            mots.append(mot)
+    return [", ".join(mots)]
+
+
+def _normaliser_voix_n(partie: str) -> str:
+    morceaux = []
+    for mot in _mots_balise(partie):
+        bas = mot.casefold()
+        if bas == "voix":
+            morceaux.append("Voice")
+        elif bas.startswith("voix ") and bas[5:].isdigit():
+            morceaux.append(f"Voice {bas[5:]}")
+        else:
+            morceaux.append(mot)
+    return ", ".join(morceaux)
+
+
+def _elargir_partie_voix(partie: str, projet) -> str:
+    """Remplace une étiquette courte (Voice N, nom seul) par la balise complète."""
+    from .voix import balise_voix, mot_balise_voix
+
+    partie = _normaliser_voix_n(partie)
+    if not partie or projet is None:
+        return partie
+    for voix in getattr(projet, "voix", None) or []:
+        plein = balise_voix(voix)
+        courts = {
+            mot_balise_voix(voix).casefold(),
+            " ".join(str(voix.nom or "").split()).casefold(),
+            " ".join(str(voix.balise or "").split()).casefold(),
+            " ".join(str(voix.cle or "").split()).casefold(),
+        }
+        courts.discard("")
+        if partie.casefold() in courts and plein.casefold() != partie.casefold():
+            return plein
+    return partie
+
+
+def _elargir_groupe_balise(groupe: str, projet) -> str:
+    if projet is None:
+        return groupe
+    if _est_tete_section(groupe) and ":" in groupe:
+        gauche, droite = groupe.split(":", 1)
+        elargi = _elargir_partie_voix(droite.strip(), projet)
+        if elargi:
+            return f"{gauche.strip()}: {elargi}"
+        return gauche.strip()
+    if _est_tete_section(groupe):
+        return groupe
+    return _elargir_partie_voix(groupe, projet)
+
+
+def _ligne_balises_mise_en_forme(ligne: str, projet) -> str:
+    groupes = [_traduire_groupe_balise(groupe) for groupe in re.findall(r"\[([^\]\n]+)\]", ligne)]
+    if not groupes:
+        return ligne.strip()
+    groupes = _fusionner_groupes_balise(groupes)
+    if len(groupes) == 1:
+        groupes = [_elargir_groupe_balise(groupes[0], projet)]
+    return " ".join(f"[{groupe}]" for groupe in groupes if groupe)
+
+
+def mettre_en_forme_paroles(texte: str | None, projet=None) -> str:
+    """Ligne vide entre sections et entre voix, jamais entre une balise et son chant.
+
+    Les crochets de voix d'une même ligne sont regroupés. Un libellé français
+    du catalogue devient son tag anglais.
+    """
+    if not (texte or "").strip():
+        return (texte or "").strip()
+    items: list[tuple[str, str]] = []
+    for ligne in (texte or "").splitlines():
+        propre = ligne.strip()
+        if not propre:
+            continue
+        if _LIGNE_BALISES.fullmatch(propre):
+            propre = _ligne_balises_mise_en_forme(propre, projet)
+            if not propre:
+                continue
+            kind = "section" if _ligne_ouvre_section(propre) else "voix"
+        else:
+            kind = "chant"
+        items.append((kind, propre))
+    sortie: list[str] = []
+    for kind, propre in items:
+        if kind in {"section", "voix"} and sortie and sortie[-1] != "":
+            sortie.append("")
+        sortie.append(propre)
+    while sortie and sortie[-1] == "":
+        sortie.pop()
+    return "\n".join(sortie)
+
+
 _NOM_SECTION = re.compile(r"^\[([^\]\n]+)\]")
 
 

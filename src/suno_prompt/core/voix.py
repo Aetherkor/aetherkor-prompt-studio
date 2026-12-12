@@ -540,6 +540,142 @@ def categories_timbres() -> dict:
     return {nom: list(valeurs or []) for nom, valeurs in catalogue_timbres().items()}
 
 
+def _tables_tags() -> tuple[dict[str, str], dict[str, str]]:
+    """Libellé français vers le tag anglais, et la forme canonique de chaque tag."""
+    from .catalogues import structure_catalogue
+
+    francais: dict[str, str] = {}
+    anglais: dict[str, str] = {}
+    catalogue = structure_catalogue()
+    for cle in ("tags_voix", "tags_vocal", "tags_timbre", "tags_intensite"):
+        for nom, tag in (catalogue.get(cle) or {}).items():
+            mot = _propre(tag)
+            if not mot:
+                continue
+            francais[_propre(nom).casefold()] = mot
+            anglais[mot.casefold()] = mot
+    return francais, anglais
+
+
+def tag_anglais(libelle: str) -> str:
+    """Tag Suno d'un libellé du catalogue. Vide si le mot n'y est pas."""
+    propre = _propre(libelle)
+    if not propre:
+        return ""
+    francais, anglais = _tables_tags()
+    if propre.casefold() in francais:
+        return francais[propre.casefold()]
+    return anglais.get(propre.casefold(), "")
+
+
+def traduire_mot_francais(libelle: str) -> str:
+    """Tag anglais d'un libellé français. Un mot déjà anglais reste tel quel."""
+    propre = _propre(libelle)
+    if not propre:
+        return ""
+    francais, _anglais = _tables_tags()
+    traduit = francais.get(propre.casefold(), "")
+    if traduit and traduit.casefold() != propre.casefold():
+        return traduit
+    return ""
+
+
+def _est_voice_n(mot: str) -> bool:
+    propre = _propre(mot)
+    if propre == "Voice":
+        return True
+    return propre.startswith("Voice ") and propre[6:].isdigit()
+
+
+def _court_anglais(texte: str) -> bool:
+    """Technique ou effet déjà court, sans accent et sans mot français courant."""
+    mots = _propre(texte).split()
+    if not mots or len(mots) > 4:
+        return False
+    courants = {"de", "du", "des", "la", "le", "les", "et", "ou", "une", "un", "voix"}
+    for mot in mots:
+        if any(ord(caractere) > 127 for caractere in mot):
+            return False
+        if mot.casefold() in courants:
+            return False
+    return True
+
+
+def traits_anglais(voix: VoixNommee) -> list[str]:
+    """Type, toutes les façons, timbres, techniques et effets, en anglais.
+
+    Rien n'est inventé. Une façon du catalogue est traduite, pas seulement la première.
+    """
+    liste: list[str] = []
+    vus: set[str] = set()
+
+    def prendre(libelle: str, libre: bool = False) -> None:
+        propre = _propre(libelle)
+        if not propre:
+            return
+        traduit = tag_anglais(propre)
+        if traduit:
+            mot = traduit
+        elif libre and _court_anglais(propre):
+            mot = propre
+        else:
+            return
+        cle = mot.casefold()
+        if cle in vus:
+            return
+        vus.add(cle)
+        liste.append(mot)
+
+    prendre(voix.qui)
+    for facon in voix.facon or []:
+        prendre(facon)
+    for timbre in voix.timbres or []:
+        prendre(timbre)
+    for technique in voix.techniques or []:
+        prendre(technique, libre=True)
+    for effet in voix.effets or []:
+        prendre(effet, libre=True)
+    return liste
+
+
+def identite_balise(voix: VoixNommee) -> str:
+    """Nom ou balise qui distingue le personnage.
+
+    Un mot du catalogue part dans les traits. Voice N ne reste que si la carte
+    n'a aucun trait.
+    """
+    traits = {item.casefold() for item in traits_anglais(voix)}
+    for candidat in (_propre(voix.balise), _propre(voix.nom)):
+        if not candidat or _est_voice_n(candidat):
+            continue
+        if tag_anglais(candidat):
+            continue
+        return candidat
+    if voix.effectif == "plusieurs" and "choir" not in traits:
+        return "Choir"
+    if traits:
+        return ""
+    return mot_balise_voix(voix)
+
+
+def balise_voix(voix: VoixNommee) -> str:
+    """Un seul crochet, en anglais : nom, type, façons, timbres, techniques, effets."""
+    mots: list[str] = []
+    vus: set[str] = set()
+    identite = identite_balise(voix)
+    if identite:
+        mots.append(identite)
+        vus.add(identite.casefold())
+    for trait in traits_anglais(voix):
+        if trait.casefold() in vus:
+            continue
+        vus.add(trait.casefold())
+        mots.append(trait)
+    if mots:
+        return ", ".join(mots)
+    return mot_balise_voix(voix)
+
+
 def mot_balise_voix(voix: VoixNommee) -> str:
     """Mot court du tag : balise, sinon nom, sinon Choir ou Voice N.
 

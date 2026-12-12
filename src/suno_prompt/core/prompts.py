@@ -26,10 +26,10 @@ from .structure import (
     construire_contexte_musical,
     construire_ligne_structure,
     construire_ligne_tags,
+    caracteriser_personnages,
     consigne_forme_voix,
     contexte_du_projet,
     decrire_liste,
-    decrire_personnages,
     decrire_tempo,
     decrire_tonalite,
     decrire_voix,
@@ -121,9 +121,9 @@ REGLES_SUNO_PAROLES = (
     "- Ton but : que ce morceau-là sonne au mieux dans Suno, dans l'esprit de son "
     "genre. Choisis parmi ces outils ceux qui le servent. Tu peux en proposer que "
     "l'utilisateur n'a pas demandés, quand ils apportent quelque chose.\n"
-    "- Balises d'interprétation : après le tag de section, sur la même ligne, "
-    "quelques balises en anglais qui disent qui chante et comment (type de voix, "
-    "énergie, nuance, instruments mis en avant).\n"
+    "- Balises d'interprétation : dans le crochet de la voix, en anglais, "
+    "quelques mots qui disent qui chante et comment (type, façons, timbre, "
+    "énergie, instruments mis en avant).\n"
     "- Ad-libs et voix d'appui : de courtes interventions entre parenthèses, sur "
     "leur propre ligne ou en fin de ligne chantée (écho d'un mot, souffle, harmonie, "
     "onomatopée), dans la langue des paroles.\n"
@@ -135,17 +135,21 @@ REGLES_SUNO_PAROLES = (
     "- Une idée bien placée vaut mieux que beaucoup d'effets : chaque outil a une "
     "raison d'être dans ce morceau.\n"
     "Format à respecter :\n"
-    "- Les balises tiennent sur la ligne du tag de section ; les lignes suivantes "
-    "sont chantées.\n"
+    "- La première voix s'écrit dans le tag de section. "
+    "Quand la voix change, sa balise ouvre la réplique. "
+    "Les lignes qui suivent une balise sont chantées.\n"
     "- Une balise contient quelques mots anglais séparés par des virgules, sans nom "
     "d'artiste.\n"
     "- Écris le refrain en entier à chaque Chorus, avec les mêmes mots ; le Final "
     "Chorus peut l'enrichir. Suno ne comprend pas les raccourcis comme "
     "« (même refrain) », « (x2) » ou « Repeat » : écris toujours le texte complet.\n"
     "Mise en page, décrite sans signe inférieur ni supérieur : "
-    "la ligne du tag de section commence par le nom de section entre crochets, "
-    "puis une balise entre crochets avec la voix et la nuance, séparées par une virgule. "
-    "Chaque ligne suivante est une ligne chantée. "
+    "la ligne du tag de section commence par le nom de section entre crochets. "
+    "La voix de cette prise s'écrit dans le même crochet, après les deux-points, "
+    "en anglais. Un changement de voix ouvre une ligne, un seul crochet, "
+    "avec les traits de ce personnage. "
+    "Une ligne vide sépare deux sections et deux changements de voix. "
+    "La première ligne chantée suit sa balise sans ligne vide entre les deux. "
     "Une ad-lib se place entre parenthèses, en fin de ligne chantée ou sur sa propre ligne. "
     "Une section instrumentale a le tag de section, puis une seule balise de ce qu'on entend.\n"
     "- N'écris aucun passage entre chevrons. "
@@ -321,10 +325,11 @@ def _messages_vocalises(projet, style_prompt: str = "") -> list[dict]:
         + "- Reprends le refrain avec les mêmes sons à chaque Chorus.\n"
         + REGLE_CHEVRONS
         + f"- {PRINCIPE_BALISES_ANGLAISES}\n"
-        + "Mise en page, décrite sans signe inférieur ni supérieur : "
+        +         "Mise en page, décrite sans signe inférieur ni supérieur : "
         "la ligne du tag de section commence par le nom de section entre crochets, "
-        "puis une balise entre crochets avec la voix et la nuance. "
-        "Chaque ligne suivante est une ligne vocale, faite de syllabes et de sons.\n"
+        "avec la voix dans le même crochet. "
+        "Une ligne vide sépare deux sections et deux changements de voix. "
+        "La première ligne vocale suit sa balise sans ligne vide entre les deux.\n"
         "- La réponse commence par le premier tag [Section]. "
         "Pas de titre, pas de préambule, pas de numérotation, pas de guillemets, "
         "pas de bloc Markdown."
@@ -404,8 +409,10 @@ def messages_paroles(projet, style_prompt: str = "") -> list[dict]:
             "ses instruments (instrument et nuance, en anglais, entre crochets).\n"
             "- N'écris pas le nom français de la voix : la balise anglaise prévue suffit.\n"
             "Mise en page de la sortie, décrite sans signe inférieur ni supérieur : "
-            "une ligne de tag de section suivie de ses balises entre crochets, "
-            "puis les lignes chantées. Une section peut ajouter l'instrument dans la même balise.\n"
+            "une ligne de tag de section avec la voix dans le même crochet, "
+            "puis les lignes chantées, sans ligne vide entre la balise et la première. "
+            "Une ligne vide sépare deux sections et deux changements de voix. "
+            "Une section peut ajouter l'instrument dans la même balise.\n"
         )
     else:
         regle_tags = (
@@ -642,7 +649,7 @@ def messages_style(projet, consigne: str = "") -> list[dict]:
     elif voix:
         contenu += f"Voix demandée : {voix}\n"
     if not projet.instrumental:
-        personnages = decrire_personnages(projet)
+        personnages = caracteriser_personnages(projet)
         if personnages:
             contenu += f"{personnages}.\n"
         relation = relation_des_voix(projet)
@@ -683,6 +690,11 @@ def messages_style(projet, consigne: str = "") -> list[dict]:
             "- Respecte précisément la voix demandée par l'utilisateur "
             "(genre vocal et timbre/caractère). "
             "S'il n'en demande pas, choisis un timbre cohérent avec le genre.\n"
+        )
+    if len(getattr(projet, "voix", None) or []) > 1 and not projet.instrumental:
+        regle_voix += (
+            "- Quand plusieurs voix chantent, nomme chacune avec son type, "
+            "sa façon et son timbre, pour que Suno les sépare.\n"
         )
     regle_relation = (
         "- À partir des voix déclarées et des répliques, nomme leur relation "
@@ -1064,11 +1076,11 @@ def messages_parametres(brief: str, theme: str, audace: str = "équilibrée") ->
         "  paroles : la voix chante des mots. « paroles » vaut « paroles ». "
         "Verse et Chorus valent « paroles » seulement dans ce cas.\n"
         "- Si la description demande une voix qui chante sans mots, en français ou "
-        "en anglais, avec ou sans le mot « vocals », propose le cas voix sans paroles. "
-        "Ne propose pas l'instrumental à la place, et ne vide pas les voix.\n"
-        "- « voix » dans une section : d'abord un type de voix de la liste, "
-        "jamais un tag anglais. Si l'idée nomme une autre voix, écris-la : "
-        "elle sera gardée et signalée hors catalogue. "
+        "en anglais, avec ou sans le mot « vocals », propose le cas voix sans paroles "
+        "et garde les voix demandées.\n"
+        "- « voix » dans une section reprend d'abord un type de voix de la liste, "
+        "écrit comme dans la liste. Si l'idée nomme une autre voix, écris cette valeur "
+        "courte : elle sera gardée et signalée hors catalogue. "
         "« voix_libre » : quelques mots, ou une chaîne vide.\n"
         "- « voix_libre » : si c'est utile, une indication complète en anglais "
         "(une douzaine de mots au plus), qui se termine sur un mot "
@@ -1318,7 +1330,8 @@ def _systeme_assistant(
         "pour une section) et les voix demandées sont gardées ; paroles = des mots. "
         "Verse et Chorus valent « paroles » seulement si le morceau a des mots. "
         "Si l'utilisateur demande une voix sans mots, en français ou en anglais, "
-        "avec ou sans le mot « vocals », propose la voix sans paroles, pas l'instrumental.\n"
+        "avec ou sans le mot « vocals », propose la voix sans paroles "
+        "et garde les voix demandées.\n"
         f"- longueur : {', '.join(longueurs())}. tempo_bpm : entier de 40 à 300. "
         "lignes d'une section : entier de 0 à 80.\n"
         f"- langues : {', '.join(liste_langues())}. "

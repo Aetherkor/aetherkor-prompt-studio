@@ -243,7 +243,7 @@ def test_deux_facons_restent_et_la_voix_libre_ne_grossit_pas():
             "night",
         )
     assert section.vocal == "chuchoté"
-    assert section.voix_libre == "rappé"
+    assert section.voix_libre == "Rap"
     assert section.voix == []
 
     deja = Section(nom="Verse", voix_libre="warm low voice, Rap")
@@ -271,7 +271,7 @@ def test_deux_facons_restent_et_la_voix_libre_ne_grossit_pas():
         "chuchoté puis rappé",
         "night",
     )
-    assert attrape.voix_libre == "attrape, rappé"
+    assert attrape.voix_libre == "attrape, Rap"
 
 
 def test_une_retouche_ne_modifie_pas_la_carte_d_une_voix_citee():
