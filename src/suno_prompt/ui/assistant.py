@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import json
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QPainter, QPalette
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import (
     QAbstractButton,
     QButtonGroup,
@@ -73,6 +73,40 @@ class EtiquetteLigne(EtiquetteFil):
         if event.button() == Qt.MouseButton.LeftButton:
             self._case.toggle()
         super().mouseReleaseEvent(event)
+
+
+class EtiquetteBarre(QLabel):
+    """Libellé court, sur une seule ligne. Un clic coche ou décoche la case."""
+
+    def __init__(self, texte: str, case: QCheckBox):
+        super().__init__(texte)
+        self._case = case
+        self.setWordWrap(False)
+        self.setAlignment(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+
+    def minimumSizeHint(self):
+        return QSize(0, self.fontMetrics().height() + 4)
+
+    def mouseReleaseEvent(self, event) -> None:
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._case.toggle()
+        super().mouseReleaseEvent(event)
+
+
+# Le thème ajoute du padding. En dessous, le bas des lettres est coupé.
+_HAUTEUR_BARRE = 36
+
+
+class BoutonUneLigne(QPushButton):
+    """Bouton d'une seule ligne, qui peut se resserrer sans élargir le panneau."""
+
+    def __init__(self, texte: str):
+        super().__init__(texte)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+
+    def minimumSizeHint(self):
+        return QSize(0, super().sizeHint().height())
 
 
 class CaseCourte(QCheckBox):
@@ -330,59 +364,6 @@ class ChampSaisie(QPlainTextEdit):
         super().keyPressEvent(event)
 
 
-class BoutonLigne(QPushButton):
-    """Bouton dont le texte revient à la ligne, sans élargir le panneau."""
-
-    def __init__(self, texte: str):
-        super().__init__(texte)
-        self._texte = texte
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
-        self.setMinimumWidth(120)
-
-    def hasHeightForWidth(self) -> bool:
-        return True
-
-    def heightForWidth(self, largeur: int) -> int:
-        zone = max(40, largeur - 16)
-        rect = self.fontMetrics().boundingRect(
-            0,
-            0,
-            zone,
-            1000,
-            int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap),
-            self._texte,
-        )
-        return rect.height() + 16
-
-    def sizeHint(self):
-        return QSize(160, self.heightForWidth(160))
-
-    def minimumSizeHint(self):
-        return QSize(120, self.heightForWidth(120))
-
-    def paintEvent(self, _event) -> None:
-        peintre = QPainter(self)
-        option = QStyleOptionButton()
-        self.initStyleOption(option)
-        option.text = ""
-        self.style().drawControl(QStyle.ControlElement.CE_PushButton, option, peintre, self)
-        if self.isEnabled():
-            peintre.setPen(self.palette().color(QPalette.ColorRole.ButtonText))
-        else:
-            peintre.setPen(
-                self.palette().color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.ButtonText)
-            )
-        zone = self.style().subElementRect(
-            QStyle.SubElement.SE_PushButtonContents, option, self
-        )
-        peintre.drawText(
-            zone,
-            int(Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap),
-            self._texte,
-        )
-        peintre.end()
-
-
 class ZoneSaisie(QWidget):
     """Le champ et le bouton Envoyer. Ctrl+Entrée envoie, Entrée va à la ligne."""
 
@@ -396,21 +377,21 @@ class ZoneSaisie(QWidget):
         self.saisie.setMinimumHeight(140)
         self.saisie.setMaximumHeight(220)
         self.saisie.demande.connect(self.declencher)
-        self.bouton = QPushButton("Envoyer")
+        self.bouton = BoutonUneLigne("Envoyer")
         self.bouton.setObjectName("envoyer_assistant")
         self.bouton.clicked.connect(self.declencher)
-        self.bouton_autres = BoutonLigne("Pose-moi d'autres questions")
+        self.bouton_autres = BoutonUneLigne("Autres questions")
         self.bouton_autres.setObjectName("bouton_autres_questions")
         self.bouton_autres.setEnabled(False)
-        ligne = QHBoxLayout()
-        ligne.setContentsMargins(0, 0, 0, 0)
-        ligne.addWidget(self.bouton)
-        ligne.addWidget(self.bouton_autres)
-        ligne.addStretch(1)
+        self.barre = QHBoxLayout()
+        self.barre.setContentsMargins(0, 0, 0, 0)
+        self.barre.addWidget(self.bouton)
+        self.barre.addWidget(self.bouton_autres)
+        self.barre.addStretch(1)
         disposition = QVBoxLayout(self)
         disposition.setContentsMargins(0, 0, 0, 0)
         disposition.addWidget(self.saisie)
-        disposition.addLayout(ligne)
+        disposition.addLayout(self.barre)
 
     def texte(self) -> str:
         return self.saisie.toPlainText().strip()
@@ -478,10 +459,14 @@ class PanneauAssistant(QWidget):
         self.case_questions.setObjectName("questions_avant_ecrire")
         self.case_questions.setChecked(True)
         self.case_questions.toggled.connect(self.questions_change.emit)
-        self.libelle_questions = EtiquetteLigne(
-            "Me poser des questions avant d'écrire", self.case_questions
+        self.libelle_questions = EtiquetteBarre(
+            "Questions avant d'écrire", self.case_questions
         )
         self.libelle_questions.setObjectName("libelle_questions")
+        barre = self.zone_saisie.barre
+        barre.insertWidget(barre.count() - 1, self.case_questions)
+        barre.insertWidget(barre.count() - 1, self.libelle_questions)
+        self._aligner_barre()
         self._fil = QWidget()
         self._fil.setMinimumWidth(0)
         self._fil.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -505,22 +490,32 @@ class PanneauAssistant(QWidget):
         disposition.addWidget(self.total)
         disposition.addLayout(entete)
         disposition.addWidget(self.bouton_nouvelle)
-        self.separateur_questions = QFrame()
-        self.separateur_questions.setObjectName("separateur_questions")
-        self.separateur_questions.setFrameShape(QFrame.Shape.HLine)
-        self.separateur_questions.setFixedHeight(1)
-        self.bandeau_questions = QWidget()
-        self.bandeau_questions.setObjectName("bandeau_questions")
-        self.bandeau_questions.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-        questions = QHBoxLayout(self.bandeau_questions)
-        questions.setContentsMargins(8, 6, 8, 6)
-        questions.addWidget(self.case_questions, 0)
-        questions.addWidget(self.libelle_questions, 1)
         disposition.addWidget(self.zone, 1)
-        disposition.addWidget(self.separateur_questions)
-        disposition.addWidget(self.bandeau_questions)
         disposition.addWidget(self.zone_saisie)
         self._maj_note()
+
+    def changeEvent(self, event) -> None:
+        super().changeEvent(event)
+        if event.type() not in (QEvent.Type.StyleChange, QEvent.Type.FontChange):
+            return
+        if getattr(self, "libelle_questions", None) is not None:
+            self._aligner_barre()
+
+    def _aligner_barre(self) -> None:
+        if getattr(self, "_alignement_en_cours", False):
+            return
+        self._alignement_en_cours = True
+        try:
+            boutons = (self.zone_saisie.bouton, self.zone_saisie.bouton_autres)
+            for bouton in boutons:
+                bouton.setMinimumHeight(0)
+                bouton.setMaximumHeight(16777215)
+            hauteur = max(_HAUTEUR_BARRE, *(bouton.sizeHint().height() for bouton in boutons))
+            for widget in (*boutons, self.case_questions, self.libelle_questions):
+                widget.setFixedHeight(hauteur)
+                self.zone_saisie.barre.setAlignment(widget, Qt.AlignmentFlag.AlignVCenter)
+        finally:
+            self._alignement_en_cours = False
 
     def fournisseur(self) -> str:
         return self.combo.currentText() or "DeepSeek"

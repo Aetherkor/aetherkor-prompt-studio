@@ -24,6 +24,7 @@ from .langues import (
 )
 from .modeles import niveau_audace
 from .sortie import exclusions_du_projet, synonymes_a_citer
+from .voix import categories_facon, categories_qui
 from .structure import (
     construire_contexte_musical,
     construire_ligne_structure,
@@ -104,6 +105,13 @@ PRINCIPE_THEME_CLAIR = (
 PRINCIPE_TECHNIQUES_EFFETS = (
     "Une technique ou un effet entre sur une voix quand il la rend plus juste "
     "pour ce morceau. Quelques valeurs suffisent. Une voix peut n'en avoir aucun."
+)
+PRINCIPE_NATURE_QUI = (
+    "qui précise toujours la nature de la voix (homme, femme, enfant, un registre, "
+    "ou une autre valeur de la liste qui). Le nom de la carte peut porter le rôle "
+    "dans l'histoire. Si l'idée ne donne pas cette nature, pose la question ou "
+    "choisis clairement un profil vocal adapté. Le chant et la voix se règlent "
+    "dans les cartes de voix. La liste instruments décrit les instruments."
 )
 
 
@@ -1311,8 +1319,9 @@ def _systeme_assistant(
         "sons et pas des mots ; ce n'est pas l'instrumental, qui n'a aucune voix. "
         "« personnages » décrit les voix nommées : nom, balise, qui, facon, timbres, "
         "techniques, effets. "
-        "Le nom est libre. qui, facon, timbres, techniques et effets viennent d'abord "
-        "des choix conseillés. "
+        "Le nom est libre. "
+        f"{PRINCIPE_NATURE_QUI} "
+        "facon, timbres, techniques et effets viennent d'abord des choix conseillés. "
         "Une autre valeur courte est gardée et signalée. "
         f"{PRINCIPE_TECHNIQUES_EFFETS} "
         "Sans nom dans l'idée, "
@@ -1356,7 +1365,8 @@ def _systeme_assistant(
         "reliées par « et » (Français et Anglais).\n\n"
         f"Choix conseillés — styles : {', '.join(aplatir(styles()))}\n"
         f"Choix conseillés — instruments : {', '.join(aplatir(instruments()))}\n"
-        f"Choix conseillés — types de voix : {', '.join(aplatir(voix_types()))}\n"
+        f"Choix conseillés — qui : {', '.join(aplatir(categories_qui()))}\n"
+        f"Choix conseillés — façon : {', '.join(aplatir(categories_facon()))}\n"
         f"Choix conseillés — timbres : {', '.join(aplatir(timbres()))}\n"
         f"Choix conseillés — techniques : {', '.join(aplatir(techniques()))}\n"
         f"Choix conseillés — effets : {', '.join(aplatir(effets()))}\n"

@@ -882,7 +882,7 @@ def test_le_bouton_demande_un_tour_de_questions_en_plus(qapp, tmp_path):
     )
     fenetre = _fenetre(qapp, tmp_path, transport)
     panneau = fenetre.compositeur.assistant
-    assert panneau.zone_saisie.bouton_autres.text() == "Pose-moi d'autres questions"
+    assert panneau.zone_saisie.bouton_autres.text() == "Autres questions"
     assert panneau.zone_saisie.bouton_autres.isEnabled() is False
     panneau.zone_saisie.saisie.setPlainText("une idée")
     panneau.zone_saisie.bouton.click()
@@ -1248,15 +1248,16 @@ def test_le_champ_et_la_case_questions_sont_separes(qapp):
     assert saisie.minimumHeight() >= 140
     assert saisie.maximumHeight() >= 220
     assert saisie.objectName() == "saisie_assistant"
-    separateur = panneau.findChild(QFrame, "separateur_questions")
-    bandeau = panneau.findChild(QWidget, "bandeau_questions")
-    assert separateur is not None
-    assert bandeau is not None
-    assert panneau.case_questions.parentWidget() is bandeau
+    assert panneau.findChild(QFrame, "separateur_questions") is None
+    assert panneau.findChild(QWidget, "bandeau_questions") is None
+    assert panneau.case_questions.parentWidget() is panneau.zone_saisie
     panneau.resize(480, 640)
     panneau.show()
     qapp.processEvents()
-    assert panneau.zone.y() < separateur.y() < bandeau.y() < panneau.zone_saisie.y()
+    bas_champ = saisie.mapTo(panneau, saisie.rect().bottomLeft()).y()
+    haut_case = panneau.case_questions.mapTo(panneau, panneau.case_questions.rect().topLeft()).y()
+    assert panneau.zone.y() < panneau.zone_saisie.y()
+    assert haut_case >= bas_champ
     panneau.close()
     qapp.processEvents()
 
