@@ -31,6 +31,7 @@ from .structure import (
     construire_ligne_tags,
     caracteriser_personnages,
     consigne_forme_voix,
+    consigne_indications_audibles,
     contexte_du_projet,
     decrire_liste,
     decrire_tempo,
@@ -69,6 +70,23 @@ PRINCIPE_CONTRAINTE_REMPLACEE = (
 PRINCIPE_BALISE_AUDIBLE = (
     "Une balise décrit ce que Suno peut faire entendre (qui chante, voix, énergie, "
     "instrument, effet), en quelques mots anglais ; l'histoire de la section guide les paroles."
+)
+PRINCIPE_BRUITAGES = (
+    "Un bruit ou une ambiance sonore décrits par l'utilisateur deviennent "
+    "des instruments, des rythmes et des textures que Suno sait jouer. "
+    "Des percussions métalliques régulières peuvent évoquer un train, "
+    "une note qui glisse peut évoquer un sifflet. "
+    "Ce principe vaut pour tous les genres."
+)
+PRINCIPE_INDICATIONS_AUDIBLES = (
+    "Chaque voix libre, chaque interprétation et chaque indication libre d'une voix "
+    "s'entendent dans le morceau, traduites en anglais audible. "
+    "L'atmosphère et l'énergie rejoignent le tag de section. "
+    "La façon de chanter rejoint la balise de voix. "
+    "Si l'utilisateur demande des ad-libs, elles sont écrites entre parenthèses "
+    "dans les paroles de cette section. "
+    "Dans une section chantée, une balise seule sur sa ligne est la balise de voix : "
+    "l'ambiance reste dans le tag de section."
 )
 PRINCIPE_DUO = (
     "Le nom des personnages vit dans les balises ; les lignes chantées ne contiennent "
@@ -589,6 +607,9 @@ def messages_paroles(projet, style_prompt: str = "") -> list[dict]:
         + regle_structure
         + regle_instrumental
         + regle_tags
+        + consigne_indications_audibles(projet)
+        + f"- {PRINCIPE_INDICATIONS_AUDIBLES}\n"
+        + f"- {PRINCIPE_BRUITAGES}\n"
         + regle_longueur
         + regle_contexte
         + regle_style_prompt
@@ -885,6 +906,7 @@ def messages_style(projet, consigne: str = "") -> list[dict]:
         + regle_relation
         + "- Respecte précisément les instruments demandés par "
         "l'utilisateur.\n"
+        + f"- {PRINCIPE_BRUITAGES}\n"
         + regle_tempo
         + regle_contexte
         + regle_references

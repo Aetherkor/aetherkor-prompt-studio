@@ -34,6 +34,23 @@ def _groot():
     )
 
 
+def test_l_indication_libre_de_la_carte_rejoint_la_balise():
+    elle = VoixNommee(cle="elle", nom="Elle", qui="Femme", libre="Breathy tone")
+    assert balise_voix(elle) == "Elle, Female Vocal, Breathy tone"
+    section = Section(
+        nom="Verse",
+        voix_citees=["elle"],
+        repliques=[{"voix": "elle", "lignes": 2}],
+    )
+    projet = projet_valide(voix=[elle], structure=[section])
+    forme = forme_balises_section(section, projet)
+    assert "[Elle, Female Vocal, Breathy tone]" in forme
+    systeme = messages_paroles(projet)[0]["content"]
+    bloc = systeme.split("Indications à faire entendre", 1)[1]
+    assert "Breathy tone" in bloc
+    assert "rejoint la balise de cette voix" in bloc
+
+
 def test_la_balise_d_un_personnage_garde_toutes_ses_facons_en_anglais():
     santa = _santa()
     assert balise_voix(santa) == "Santa, Male Vocal, Whisper, Rap, Deep, Vibrato, hall"

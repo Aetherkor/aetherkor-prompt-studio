@@ -193,3 +193,169 @@ def test_recolle_aligne_et_remet_les_vocalises_dans_les_deux_formats():
     )
     assert "ah ah" in ancien_remis
     assert "la la" not in ancien_remis
+
+
+def _duo():
+    from suno_prompt.core.modeles import VoixNommee
+
+    lui = VoixNommee(
+        cle="lui",
+        nom="Lui",
+        qui="Homme",
+        facon=["Chanté"],
+        techniques=["Warm tenor"],
+    )
+    elle = VoixNommee(
+        cle="elle",
+        nom="Elle",
+        qui="Femme",
+        facon=["Chanté"],
+        techniques=["Soft soprano"],
+    )
+    return lui, elle
+
+
+def test_l_alternance_ne_melange_pas_les_deux_voix():
+    lui, elle = _duo()
+    couplet = Section(
+        nom="Verse",
+        voix=["Homme", "Chanté", "Femme"],
+        voix_citees=["lui", "elle"],
+        repliques={"mode": "alterner", "lignes": 1},
+    )
+    projet = projet_valide(voix=[lui, elle], structure=[couplet])
+    forme = forme_balises_section(couplet, projet)
+    lui_puis, elle_puis = forme.split(" puis ", 1)
+    assert "[Lui, Male Vocal, Sung, Warm tenor]" in lui_puis
+    assert "Female" not in lui_puis
+    assert "[Elle, Female Vocal, Sung, Soft soprano]" in elle_puis
+    assert "Male" not in elle_puis
+    assert "&" not in forme
+
+
+def test_l_ensemble_est_une_seule_balise_sans_doublon():
+    lui, elle = _duo()
+    refrain = Section(
+        nom="Chorus",
+        voix=["Homme", "Chanté", "Femme"],
+        voix_citees=["lui", "elle"],
+        repliques="ensemble",
+    )
+    forme = forme_balises_section(refrain, projet_valide(voix=[lui, elle], structure=[refrain]))
+    assert "[Duet, Male and Female Vocals]" in forme
+    assert "&" not in forme
+    assert "Warm tenor" not in forme
+    assert "Soft soprano" not in forme
+    assert forme.count("[") == 2
+    assert "Harmonized" not in forme
+
+
+def test_harmonized_quand_l_utilisateur_demande_des_harmonies():
+    lui, elle = _duo()
+    for champ in ("voix_libre", "interpretation"):
+        refrain = Section(
+            nom="Chorus",
+            voix_citees=["lui", "elle"],
+            repliques="ensemble",
+            **{champ: "full harmonies"},
+        )
+        forme = forme_balises_section(
+            refrain, projet_valide(voix=[lui, elle], structure=[refrain])
+        )
+        assert "[Duet, Male and Female Vocals, Harmonized]" in forme
+        assert "&" not in forme
+
+
+def test_l_ambiance_ne_reste_pas_seule_sur_sa_ligne():
+    from suno_prompt.core.texte import mettre_en_forme_paroles
+
+    pont = Section(nom="Bridge", voix=["Femme"], paroles="paroles", intensite="douce")
+    projet = projet_valide(structure=[pont])
+    texte = mettre_en_forme_paroles(
+        "[Bridge: Soft]\n[Intimate]\n[Female Vocal, Sung]\nune ligne",
+        projet,
+    )
+    assert texte.startswith("[Bridge: Soft, Intimate]\n[Female Vocal, Sung]\nune ligne")
+    assert "\n[Intimate]\n" not in "\n" + texte + "\n"
+    deja = mettre_en_forme_paroles(
+        "[Bridge: Soft, Intimate]\n[Female Vocal]\nune ligne",
+        projet,
+    )
+    assert deja.startswith("[Bridge: Soft, Intimate]\n[Female Vocal]\n")
+    intro = Section(nom="Intro", paroles="instrumental")
+    instrumental = mettre_en_forme_paroles(
+        "[Intro]\n[warm pads, soft]",
+        projet_valide(structure=[intro]),
+    )
+    assert instrumental == "[Intro]\n[warm pads, soft]"
+
+
+def test_breathy_tone_reste_la_balise_de_voix():
+    from suno_prompt.core.modeles import VoixNommee
+    from suno_prompt.core.texte import mettre_en_forme_paroles
+
+    elle = VoixNommee(cle="elle", nom="Elle", qui="Femme", libre="Breathy tone")
+    pont = Section(nom="Bridge", voix_citees=["elle"], paroles="paroles")
+    projet = projet_valide(voix=[elle], structure=[pont])
+    carte = mettre_en_forme_paroles("[Bridge: Soft]\n[Breathy tone]\nune ligne", projet)
+    assert carte.startswith("[Bridge: Soft]\n[Breathy tone]\nune ligne")
+    assert "Breathy tone" not in carte.split("\n", 1)[0]
+
+    libre = Section(
+        nom="Bridge",
+        voix_citees=["elle"],
+        voix_libre="Breathy tone",
+        paroles="paroles",
+    )
+    elle.libre = ""
+    autre = projet_valide(voix=[elle], structure=[libre])
+    section = mettre_en_forme_paroles("[Bridge: Soft]\n[Breathy tone]\nune ligne", autre)
+    assert section.startswith("[Bridge: Soft]\n[Breathy tone]\nune ligne")
+
+
+def test_les_reglages_sont_transmis_a_l_ia():
+    lui, elle = _duo()
+    projet = projet_valide(
+        voix=[lui, elle],
+        structure=[
+            Section(
+                nom="Chorus",
+                voix_citees=["lui", "elle"],
+                repliques="ensemble",
+                voix_libre="soaring melody",
+                interpretation="full harmonies and ad-libs",
+            ),
+            Section(
+                nom="Bridge",
+                voix_citees=["elle"],
+                interpretation="slight hesitation",
+            ),
+        ],
+    )
+    systeme = messages_paroles(projet)[0]["content"]
+    bloc = systeme.split("Indications à faire entendre", 1)[1]
+    assert "soaring melody" in bloc
+    assert "slight hesitation" in bloc
+    assert "full harmonies and ad-libs" in bloc
+    assert "ad-libs demandées" in bloc
+    assert "entre parenthèses" in bloc
+    assert "L'atmosphère et l'énergie rejoignent le tag de section" in systeme
+    assert "La façon de chanter rejoint la balise de voix" in systeme
+
+
+def test_le_principe_des_bruitages_est_dans_les_consignes():
+    from suno_prompt.core.prompts import messages_retouche_paroles, messages_style
+
+    paroles = messages_paroles(projet_valide())[0]["content"]
+    style = messages_style(projet_valide())[0]["content"]
+    for texte in (paroles, style):
+        assert "percussions métalliques" in texte
+        assert "note qui glisse" in texte
+        assert "tous les genres" in texte
+    retouche = messages_retouche_paroles(
+        projet_valide(),
+        "[Verse]\nbonjour",
+        ["Verse"],
+        "plus doux",
+    )[0]["content"]
+    assert "percussions métalliques" not in retouche

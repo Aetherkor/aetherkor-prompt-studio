@@ -745,16 +745,142 @@ def _groupe_energie(groupe: str) -> bool:
     return bool(mots) and all(role_indication(mot) == "energie" for mot in mots)
 
 
-def _est_segment_voix(segment: str, projet) -> bool:
-    role = role_indication(segment)
-    if role == "voix":
-        return True
-    if role in {"energie", "ambiance"}:
+def _ajouter_phrase(phrases: set[str], texte: str) -> None:
+    propre = " ".join((texte or "").split())
+    if not propre:
+        return
+    phrases.add(propre.casefold())
+    for part in propre.split(","):
+        part = " ".join(part.split())
+        if part:
+            phrases.add(part.casefold())
+
+
+def _voix_liees(section, projet) -> list:
+    if projet is None:
+        return []
+    voix = list(getattr(projet, "voix", None) or [])
+    if section is None:
+        return voix
+    citees = {
+        " ".join(str(cle).split()).casefold()
+        for cle in (getattr(section, "voix_citees", None) or [])
+        if str(cle).strip()
+    }
+    if not citees:
+        return voix
+    gardees = []
+    for item in voix:
+        cle = " ".join(str(getattr(item, "cle", "") or "").split()).casefold()
+        nom = " ".join(str(getattr(item, "nom", "") or "").split()).casefold()
+        if cle in citees or nom in citees:
+            gardees.append(item)
+    return gardees
+
+
+def _section_du_nom(projet, nom: str):
+    if projet is None or not nom:
+        return None
+    cle = cle_section(nom)
+    for section in getattr(projet, "structure", None) or []:
+        if cle_section(getattr(section, "nom", "")) == cle:
+            return section
+    return None
+
+
+def _phrases_libres(section, projet) -> set[str]:
+    """Voix libre de la section, indication libre, techniques et effets de la carte."""
+    phrases: set[str] = set()
+    if section is not None:
+        _ajouter_phrase(phrases, getattr(section, "voix_libre", "") or "")
+    from .voix import tag_anglais
+
+    for item in _voix_liees(section, projet):
+        _ajouter_phrase(phrases, getattr(item, "libre", "") or "")
+        for groupe in (getattr(item, "techniques", None), getattr(item, "effets", None)):
+            for valeur in groupe or []:
+                _ajouter_phrase(phrases, valeur)
+                traduit = tag_anglais(valeur)
+                if traduit:
+                    _ajouter_phrase(phrases, traduit)
+    return phrases
+
+
+def _phrases_carte(section, projet) -> set[str]:
+    """Façons et timbres de la carte. Soft, qui est une énergie, reste une ambiance."""
+    phrases: set[str] = set()
+    from .voix import tag_anglais
+
+    for item in _voix_liees(section, projet):
+        for groupe in (getattr(item, "timbres", None), getattr(item, "facon", None)):
+            for valeur in groupe or []:
+                traduit = tag_anglais(valeur) or " ".join(str(valeur).split())
+                if role_indication(traduit) == "energie":
+                    continue
+                _ajouter_phrase(phrases, traduit)
+    return phrases
+
+
+def _est_identite_vocale(segment: str, projet) -> bool:
+    """Qui chante, ou une façon du catalogue (Sung, Whisper), ou le nom du personnage."""
+    propre = " ".join((segment or "").split())
+    if not propre:
         return False
+    from .catalogues import structure_catalogue
+
+    identites = set()
+    catalogue = structure_catalogue()
+    for cle in ("tags_voix", "tags_vocal"):
+        for valeur in (catalogue.get(cle) or {}).values():
+            mot = " ".join(str(valeur).split())
+            if mot:
+                identites.add(mot.casefold())
+    if propre.casefold() in identites:
+        return True
     if projet is None:
         return False
-    elargi = _elargir_partie_voix(segment, projet)
-    return elargi.casefold() != " ".join(segment.split()).casefold()
+    elargi = _elargir_partie_voix(propre, projet)
+    return elargi.casefold() != propre.casefold()
+
+
+def _est_ambiance_seule(texte: str) -> bool:
+    """Un mot d'ambiance, d'énergie ou de timbre. Une phrase reste sur sa ligne."""
+    segments = _mots_balise(texte)
+    if not segments:
+        return False
+    from .catalogues import structure_catalogue
+
+    timbres = {
+        " ".join(str(valeur).split()).casefold()
+        for valeur in (structure_catalogue().get("tags_timbre") or {}).values()
+        if str(valeur).strip()
+    }
+    for segment in segments:
+        if len(segment.split()) != 1:
+            return False
+        if role_indication(segment) in {"energie", "ambiance"}:
+            continue
+        if segment.casefold() in timbres:
+            continue
+        return False
+    return True
+
+
+def _est_balise_de_voix(texte: str, projet, section) -> bool:
+    """Vrai si ce crochet est la voix, et non une ambiance à replier dans la section."""
+    segments = _mots_balise(texte)
+    if not segments:
+        return False
+    libres = _phrases_libres(section, projet)
+    carte = _phrases_carte(section, projet)
+    entier = " ".join(segments).casefold()
+    if entier in libres or entier in carte:
+        return True
+    for segment in segments:
+        bas = segment.casefold()
+        if bas in libres or bas in carte or _est_identite_vocale(segment, projet):
+            return True
+    return False
 
 
 def _mots_voix_elargis(segments: list[str], projet) -> list[str]:
@@ -775,11 +901,13 @@ def _mots_voix_elargis(segments: list[str], projet) -> list[str]:
     return mots
 
 
-def _classer_droite(droite: str, projet) -> tuple[list[str], list[str]]:
+def _classer_droite(droite: str, projet, section=None) -> tuple[list[str], list[str]]:
+    """L'ambiance reste dans le tag. La voix et les mots libres en sortent."""
+    phrases = _phrases_libres(section, projet)
     ambiance: list[str] = []
     voix: list[str] = []
     for segment in _mots_balise(droite):
-        if _est_segment_voix(segment, projet):
+        if _est_identite_vocale(segment, projet) or segment.casefold() in phrases:
             voix.append(segment)
         else:
             propre = " ".join(segment.split())
@@ -810,7 +938,7 @@ def _ligne_en_items(ligne: str, projet) -> list[tuple[str, str]]:
     nom, droite = groupes[0], ""
     if ":" in groupes[0] and _est_nom_de_section(groupes[0].split(":", 1)[0]):
         nom, droite = (partie.strip() for partie in groupes[0].split(":", 1))
-    ambiance, voix = _classer_droite(droite, projet)
+    ambiance, voix = _classer_droite(droite, projet, _section_du_nom(projet, nom))
     suite = groupes[1:]
     if suite and not voix and all(_groupe_energie(groupe) for groupe in suite):
         # [Verse] [soft] reste sur une ligne : soft est l'énergie, pas une voix.
@@ -838,6 +966,46 @@ def _ligne_en_items(ligne: str, projet) -> list[tuple[str, str]]:
     return items
 
 
+def _joindre_ambiance(tag_section: str, ajout: str) -> str:
+    interieur = tag_section[1:-1] if tag_section.startswith("[") and tag_section.endswith("]") else tag_section
+    if ":" in interieur and _est_nom_de_section(interieur.split(":", 1)[0]):
+        nom, droite = interieur.split(":", 1)
+        mots = _mots_balise(droite)
+    else:
+        nom, mots = interieur, []
+    for morceau in _mots_balise(ajout):
+        if morceau.casefold() not in {item.casefold() for item in mots}:
+            mots.append(morceau)
+    nom = nom.strip()
+    if mots:
+        return f"[{nom}: {', '.join(mots)}]"
+    return f"[{nom}]"
+
+
+def _ramener_ambiances(items: list[tuple[str, str]], projet) -> list[tuple[str, str]]:
+    """Une balise seule qui n'est pas la voix rejoint le tag de la section chantée."""
+    if projet is None:
+        return items
+    sortie: list[tuple[str, str]] = []
+    section = None
+    for kind, texte in items:
+        if kind == "section":
+            brut = texte[1:-1] if texte.startswith("[") and texte.endswith("]") else texte
+            section = _section_du_nom(projet, brut.split(":", 1)[0].strip())
+            sortie.append((kind, texte))
+            continue
+        chantee = section is not None and getattr(section, "paroles", "") != "instrumental"
+        if kind == "voix" and chantee and sortie and sortie[-1][0] == "section":
+            interieur = texte[1:-1] if texte.startswith("[") and texte.endswith("]") else texte
+            if _est_ambiance_seule(interieur) and not _est_balise_de_voix(
+                interieur, projet, section
+            ):
+                sortie[-1] = ("section", _joindre_ambiance(sortie[-1][1], interieur))
+                continue
+        sortie.append((kind, texte))
+    return sortie
+
+
 def mettre_en_forme_paroles(texte: str | None, projet=None) -> str:
     """Ligne vide entre sections et entre voix, jamais entre une balise et son chant.
 
@@ -855,6 +1023,7 @@ def mettre_en_forme_paroles(texte: str | None, projet=None) -> str:
             items.extend(_ligne_en_items(propre, projet))
         else:
             items.append(("chant", propre))
+    items = _ramener_ambiances(items, projet)
     sortie: list[str] = []
     precedent = ""
     for kind, propre in items:

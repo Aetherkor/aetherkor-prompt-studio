@@ -851,7 +851,8 @@ def test_les_tags_d_ensemble_voix_et_choeur():
         )
     )[0]["content"]
     assert "[Verse: Santa & Groot]" not in ensemble
-    assert "[Santa & Groot]" in ensemble
+    assert "[Santa & Groot]" not in ensemble
+    assert "[Duet, Santa, Groot]" in ensemble
     assert "[Verse 1:" not in ensemble
 
     numeros = messages_paroles(

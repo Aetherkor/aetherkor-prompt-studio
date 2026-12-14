@@ -602,9 +602,10 @@ def _court_anglais(texte: str) -> bool:
 
 
 def traits_anglais(voix: VoixNommee) -> list[str]:
-    """Type, toutes les façons, timbres, techniques et effets, en anglais.
+    """Type, toutes les façons, timbres, techniques, effets et indication libre.
 
     Rien n'est inventé. Une façon du catalogue est traduite, pas seulement la première.
+    L'indication libre rejoint la balise quand elle est déjà un anglais court.
     """
     liste: list[str] = []
     vus: set[str] = set()
@@ -635,6 +636,7 @@ def traits_anglais(voix: VoixNommee) -> list[str]:
         prendre(technique, libre=True)
     for effet in voix.effets or []:
         prendre(effet, libre=True)
+    prendre(voix.libre, libre=True)
     return liste
 
 

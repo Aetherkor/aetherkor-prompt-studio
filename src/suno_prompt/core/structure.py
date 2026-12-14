@@ -365,11 +365,8 @@ def repartir_balises(section: Section) -> tuple[list[str], list[str], list[str]]
     if section.intensite in tags_intensite:
         _ajouter_mot(ambiance, tags_intensite[section.intensite])
     for segment in _segments_indication(section.ambiance):
-        mot = _mot_catalogue(segment)
-        if chantee and role_indication(segment) == "voix":
-            _ajouter_mot(voix, mot)
-        else:
-            _ajouter_mot(ambiance, mot)
+        # L'ambiance reste dans le tag de section, même si le mot est aussi un timbre.
+        _ajouter_mot(ambiance, _mot_catalogue(segment))
     for segment in _segments_indication(section.interpretation):
         mot = _mot_catalogue(segment)
         role = role_indication(segment)
@@ -405,6 +402,14 @@ def construire_ligne_tags(structure) -> str:
     lignes = []
     for section in normaliser_structure(structure):
         ambiance, voix, entendu = repartir_balises(section)
+        cites = [
+            item
+            for item in (getattr(section, "voix_citees", None) or [])
+            if str(item).strip()
+        ]
+        if len(cites) >= 2:
+            # Chaque personnage a sa balise dans la forme. On ne les fond pas ici.
+            voix = []
         if not ambiance and not voix and not entendu:
             continue
         morceaux = [crochet_section(section)]
@@ -642,13 +647,72 @@ def _balises_citees(section, projet) -> list[str]:
 
 
 def _facon_a_joindre(section, mot: str) -> str:
-    """La façon de chanter de la section rejoint la balise de cette voix."""
-    _ambiance, voix, _entendu = repartir_balises(section)
-    presents = {part.strip().casefold() for part in mot.split(",") if part.strip()}
-    extra = [item for item in voix if item.casefold() not in presents]
-    if not extra:
+    """La façon de chanter de la section, sans y coller les autres chanteurs."""
+    tag = structure_catalogue()["tags_vocal"].get(section.vocal or "", "")
+    if not tag:
         return mot
-    return mot + ", " + ", ".join(extra)
+    presents = {part.strip().casefold() for part in mot.split(",") if part.strip()}
+    if tag.casefold() in presents:
+        return mot
+    return mot + ", " + tag
+
+
+def _demande_harmonies(*textes: str) -> bool:
+    """Vrai si l'utilisateur parle d'harmonies, même avec ses propres mots."""
+    return "harmoni" in " ".join(textes).casefold()
+
+
+def _demande_adlibs(texte: str) -> bool:
+    bas = (texte or "").casefold()
+    compact = bas.replace("-", "").replace(" ", "")
+    return "ad-lib" in bas or "adlib" in compact
+
+
+def _balise_ensemble(section, projet) -> str:
+    """Une seule balise : les voix chantent ensemble, sans « & » ni doublon."""
+    noms = _mots_cites(section, projet)
+    if len(noms) < 2:
+        return ""
+    index = _index_voix(projet)
+    personnes = []
+    for cle in section.voix_citees or []:
+        voix = index.get(cle)
+        if voix is not None and voix not in personnes:
+            personnes.append(voix)
+    male = female = False
+    for personne in personnes:
+        tag = tag_anglais(getattr(personne, "qui", "") or "").casefold()
+        if tag == "male vocal":
+            male = True
+        elif tag == "female vocal":
+            female = True
+    if len(noms) == 2 and len(personnes) == 2 and male and female:
+        coeur = "Duet, Male and Female Vocals"
+    elif (
+        len(noms) == 2
+        and len(personnes) == 2
+        and all(
+            tag_anglais(getattr(personne, "qui", "") or "").casefold() == "male vocal"
+            for personne in personnes
+        )
+    ):
+        coeur = "Duet, Male Vocals"
+    elif (
+        len(noms) == 2
+        and len(personnes) == 2
+        and all(
+            tag_anglais(getattr(personne, "qui", "") or "").casefold() == "female vocal"
+            for personne in personnes
+        )
+    ):
+        coeur = "Duet, Female Vocals"
+    else:
+        prefixe = {2: "Duet", 3: "Trio"}.get(len(noms), "Ensemble")
+        coeur = prefixe + ", " + ", ".join(noms)
+    if _demande_harmonies(section.voix_libre or "", section.interpretation or ""):
+        if "harmonized" not in coeur.casefold():
+            coeur += ", Harmonized"
+    return coeur
 
 
 def _forme_alternance(section, projet) -> str:
@@ -705,7 +769,10 @@ def forme_balises_section(section, projet) -> str:
     tete = crochet_section(section)
     if str(repliques or "").strip() == "ensemble":
         if len(mots) >= 2:
-            return f"{tete}, [{' & '.join(mots)}]"
+            balise = _balise_ensemble(section, projet)
+            if balise:
+                return f"{tete}, [{balise}]"
+            return ""
         if len(mots) == 1:
             return f"{tete}, [{mots[0]}]. Une seule voix est citée."
         return ""
@@ -762,6 +829,37 @@ def consigne_forme_voix(projet, sections=None) -> str:
             "Le décompte par voix s'ajoute : il dit qui chante combien de lignes.\n"
         )
     return texte
+
+
+def consigne_indications_audibles(projet) -> str:
+    """Voix libre, interprétation et indication de carte, hors des parenthèses."""
+    if projet is None:
+        return ""
+    lignes = []
+    for section in getattr(projet, "structure", None) or []:
+        libre = " ".join((section.voix_libre or "").split())
+        interpretation = " ".join((section.interpretation or "").split())
+        if libre:
+            lignes.append(f"{section.nom}, voix libre : {libre}")
+        if interpretation:
+            lignes.append(f"{section.nom}, interprétation : {interpretation}")
+        if _demande_adlibs(libre) or _demande_adlibs(interpretation):
+            lignes.append(
+                f"{section.nom} : les ad-libs demandées s'écrivent entre parenthèses "
+                "dans les paroles de cette section"
+            )
+    for personne in getattr(projet, "voix", None) or []:
+        libre = " ".join((getattr(personne, "libre", "") or "").split())
+        if not libre:
+            continue
+        nom = mot_balise_voix(personne)
+        lignes.append(
+            f"{nom}, indication libre : {libre}. "
+            "Elle rejoint la balise de cette voix, traduite en anglais audible"
+        )
+    if not lignes:
+        return ""
+    return "Indications à faire entendre :\n" + "".join(f"- {ligne}.\n" for ligne in lignes)
 
 
 def _contraste_de_section(section, projet) -> bool:
