@@ -43,6 +43,7 @@ from ..core.voix import orphelines_initiales, poser_champs_derives, tag_anglais,
 from ..core.texte import (
     aligner_balises,
     balises_contiennent_du_francais,
+    balises_entete,
     cle_section,
     contient_francais,
     decouper_sections,
@@ -1518,7 +1519,7 @@ def _poser_interpretation(projet, _originaux, paires) -> list[str]:
                 vu += 1
                 continue
             champs = champs_depuis_balises(
-                nouveau.lignes[0],
+                balises_entete(nouveau.lignes),
                 instrumentale=section.paroles == "instrumental"
                 or _pli_balise(section.nom) in {"instrumental break", "instrumental"},
                 paroles=section.paroles or "auto",

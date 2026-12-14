@@ -108,7 +108,7 @@ def test_balises_francaises_declenchent_une_relance():
     )
     resultat = generer(projet_valide(), _client(transport))
     assert len(transport.requetes) == 3
-    assert resultat.paroles == "[Verse] [soft female vocal]\nbonjour la nuit"
+    assert resultat.paroles == "[Verse]\n[soft female vocal]\nbonjour la nuit"
     assert "La réponse précédente" not in transport.requetes[1].messages[-1]["content"]
     rappel = transport.requetes[2].messages[-1]["content"]
     assert "La réponse précédente" in rappel
@@ -125,7 +125,7 @@ def test_balises_francaises_apres_relance_avertit():
     )
     resultat = generer(projet_valide(), _client(transport))
     assert len(transport.requetes) == 3
-    assert resultat.paroles == "[Refrain] [voix douce]\nbonjour la nuit"
+    assert resultat.paroles == "[Refrain]\n[voix douce]\nbonjour la nuit"
     assert any("français" in note.lower() for note in resultat.avertissements)
     assert any("conservé" in note.lower() for note in resultat.avertissements)
 
@@ -167,10 +167,12 @@ def test_paroles_bilingues_ne_declenchent_pas_de_relance():
     assert len(transport.requetes) == 2
     assert resultat.prompt_style == "dark pop, slow, female vocal"
     assert resultat.paroles == (
-        "[Verse] [soft female vocal]\n"
+        "[Verse]\n"
+        "[soft female vocal]\n"
         "bonjour la nuit\n"
         "\n"
-        "[Chorus] [soft female vocal]\n"
+        "[Chorus]\n"
+        "[soft female vocal]\n"
         "hello the night"
     )
     assert resultat.traduction == ""

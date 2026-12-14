@@ -597,7 +597,7 @@ def test_un_mot_sur_ne_compte_pas_comme_francais_dans_une_ligne_de_balises():
     resultat = generer(projet_valide(), client_pour("OpenAI", transport))
     assert len(transport.requetes) == 2
     assert resultat.paroles == (
-        "[Final Chorus] [full duo chant, Explosive]\nJe s'appelle Groot"
+        "[Final Chorus]\n[full duo chant, Explosive]\nJe s'appelle Groot"
     )
     assert not any("français" in note.lower() for note in resultat.avertissements)
 

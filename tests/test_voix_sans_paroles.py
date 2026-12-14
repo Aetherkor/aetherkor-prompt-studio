@@ -105,7 +105,7 @@ def test_nettoyage_garde_les_lignes_vocales_et_pas_la_traduction():
         structure=[Section(nom="Verse", paroles="vocalises", voix=["Homme"])],
     )
     resultat = generer(projet, client_pour("DeepSeek", transport))
-    assert resultat.paroles == "[Verse] [Male Vocal]\nah ah oh"
+    assert resultat.paroles == "[Verse]\n[Male Vocal]\nah ah oh"
     assert resultat.traduction == ""
     assert len(transport.requetes) == 2
     assert "wordless vocals" in _systeme(transport.requetes[0])

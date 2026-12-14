@@ -406,6 +406,41 @@ def indication_anglaise_courte(texte: str | None) -> bool:
     return True
 
 
+def role_indication(texte: str | None) -> str:
+    """« voix », « energie », « ambiance », ou vide si le texte n'est pas une balise.
+
+    L'énergie gagne quand le même mot est aussi un timbre : Soft vient de
+    l'intensité. Une façon de chanter (Whisper, Breathy) reste une voix.
+    """
+    propre = " ".join((texte or "").split())
+    if not propre:
+        return ""
+    bas = propre.casefold()
+    from .catalogues import structure_catalogue
+
+    catalogue = structure_catalogue()
+
+    def valeurs(cle: str) -> set[str]:
+        return {
+            str(valeur).strip().casefold()
+            for valeur in (catalogue.get(cle) or {}).values()
+            if str(valeur).strip()
+        }
+
+    if bas in valeurs("tags_intensite"):
+        return "energie"
+    if bas in valeurs("tags_timbre") | valeurs("tags_vocal") | valeurs("tags_voix"):
+        return "voix"
+    from .voix import tag_anglais
+
+    traduit = tag_anglais(propre)
+    if traduit and traduit.casefold() != bas:
+        return role_indication(traduit)
+    if indication_anglaise_courte(propre):
+        return "ambiance"
+    return ""
+
+
 def contient_francais(texte: str | None) -> bool:
     """Vrai si le texte contient un mot français clair, ou deux mots accentués.
 
@@ -657,42 +692,6 @@ def _est_tete_section(groupe: str) -> bool:
     return _est_nom_de_section(groupe.split(":", 1)[0])
 
 
-def _fusionner_groupes_balise(groupes: list[str]) -> list[str]:
-    """Plusieurs crochets de voix deviennent un seul. Une balise libre reste à part."""
-    from .voix import tag_anglais
-
-    if len(groupes) < 2 or not all(_groupe_voix_connu(groupe) for groupe in groupes[1:]):
-        return groupes
-    # [Verse] [Male Vocal] reste deux crochets. On regroupe à partir de trois,
-    # ou quand la ligne n'ouvre pas une section.
-    if _est_tete_section(groupes[0]) and len(groupes) < 3:
-        return groupes
-    suite: list[str] = []
-    for groupe in groupes[1:]:
-        for jeton in _mots_balise(_partie_voix_groupe(groupe)):
-            mot = tag_anglais(jeton) or jeton
-            if mot.casefold() not in {item.casefold() for item in suite}:
-                suite.append(mot)
-    tete = groupes[0]
-    if _est_tete_section(tete):
-        if ":" in tete:
-            gauche, droite = tete.split(":", 1)
-            mots = _mots_balise(droite)
-        else:
-            gauche, mots = tete.strip(), []
-        for mot in suite:
-            if mot.casefold() not in {item.casefold() for item in mots}:
-                mots.append(mot)
-        if mots:
-            return [f"{gauche.strip()}: {', '.join(mots)}"]
-        return [gauche.strip()]
-    mots = _mots_balise(tete)
-    for mot in suite:
-        if mot.casefold() not in {item.casefold() for item in mots}:
-            mots.append(mot)
-    return [", ".join(mots)]
-
-
 def _normaliser_voix_n(partie: str) -> str:
     morceaux = []
     for mot in _mots_balise(partie):
@@ -741,21 +740,109 @@ def _elargir_groupe_balise(groupe: str, projet) -> str:
     return _elargir_partie_voix(groupe, projet)
 
 
-def _ligne_balises_mise_en_forme(ligne: str, projet) -> str:
-    groupes = [_traduire_groupe_balise(groupe) for groupe in re.findall(r"\[([^\]\n]+)\]", ligne)]
+def _groupe_energie(groupe: str) -> bool:
+    mots = _mots_balise(_partie_voix_groupe(groupe))
+    return bool(mots) and all(role_indication(mot) == "energie" for mot in mots)
+
+
+def _est_segment_voix(segment: str, projet) -> bool:
+    role = role_indication(segment)
+    if role == "voix":
+        return True
+    if role in {"energie", "ambiance"}:
+        return False
+    if projet is None:
+        return False
+    elargi = _elargir_partie_voix(segment, projet)
+    return elargi.casefold() != " ".join(segment.split()).casefold()
+
+
+def _mots_voix_elargis(segments: list[str], projet) -> list[str]:
+    mots: list[str] = []
+    vus: set[str] = set()
+
+    def ajouter(mot: str) -> None:
+        propre = " ".join((mot or "").split())
+        if not propre or propre.casefold() in vus:
+            return
+        vus.add(propre.casefold())
+        mots.append(propre)
+
+    for segment in segments:
+        elargi = _elargir_partie_voix(segment, projet)
+        for mot in _mots_balise(elargi):
+            ajouter(mot)
+    return mots
+
+
+def _classer_droite(droite: str, projet) -> tuple[list[str], list[str]]:
+    ambiance: list[str] = []
+    voix: list[str] = []
+    for segment in _mots_balise(droite):
+        if _est_segment_voix(segment, projet):
+            voix.append(segment)
+        else:
+            propre = " ".join(segment.split())
+            if propre and propre.casefold() not in {item.casefold() for item in ambiance}:
+                ambiance.append(propre)
+    return ambiance, _mots_voix_elargis(voix, projet)
+
+
+def _ligne_en_items(ligne: str, projet) -> list[tuple[str, str]]:
+    """Sépare le tag de section et la balise qui le suivait sur la même ligne."""
+    groupes = [
+        _traduire_groupe_balise(groupe)
+        for groupe in re.findall(r"\[([^\]\n]+)\]", ligne)
+        if groupe.strip()
+    ]
     if not groupes:
-        return ligne.strip()
-    groupes = _fusionner_groupes_balise(groupes)
-    if len(groupes) == 1:
-        groupes = [_elargir_groupe_balise(groupes[0], projet)]
-    return " ".join(f"[{groupe}]" for groupe in groupes if groupe)
+        return []
+    if not _est_tete_section(groupes[0]):
+        texte = _elargir_groupe_balise(groupes[0], projet)
+        if len(groupes) > 1 and all(_groupe_voix_connu(groupe) for groupe in groupes):
+            mots = _mots_voix_elargis(
+                [mot for groupe in groupes for mot in _mots_balise(_partie_voix_groupe(groupe))],
+                projet,
+            )
+            if mots:
+                texte = ", ".join(mots)
+        return [("voix", f"[{texte}]")] if texte else []
+    nom, droite = groupes[0], ""
+    if ":" in groupes[0] and _est_nom_de_section(groupes[0].split(":", 1)[0]):
+        nom, droite = (partie.strip() for partie in groupes[0].split(":", 1))
+    ambiance, voix = _classer_droite(droite, projet)
+    suite = groupes[1:]
+    if suite and not voix and all(_groupe_energie(groupe) for groupe in suite):
+        # [Verse] [soft] reste sur une ligne : soft est l'énergie, pas une voix.
+        tete = f"[{nom}: {', '.join(ambiance)}]" if ambiance else f"[{nom}]"
+        reste = " ".join(f"[{groupe}]" for groupe in suite)
+        return [("section", f"{tete} {reste}".strip())]
+    if suite and all(_groupe_voix_connu(groupe) for groupe in suite):
+        for groupe in suite:
+            voix.extend(_mots_balise(_partie_voix_groupe(groupe)))
+        voix = _mots_voix_elargis(voix, projet)
+        suite = []
+    items: list[tuple[str, str]] = []
+    if ambiance:
+        items.append(("section", f"[{nom}: {', '.join(ambiance)}]"))
+    else:
+        items.append(("section", f"[{nom}]"))
+    if voix:
+        items.append(("voix", f"[{', '.join(voix)}]"))
+    for groupe in suite:
+        elargi = groupe
+        if not _est_tete_section(groupe):
+            elargi = _elargir_groupe_balise(groupe, projet)
+        if elargi:
+            items.append(("voix", f"[{elargi}]"))
+    return items
 
 
 def mettre_en_forme_paroles(texte: str | None, projet=None) -> str:
     """Ligne vide entre sections et entre voix, jamais entre une balise et son chant.
 
-    Les crochets de voix d'une même ligne sont regroupés. Un libellé français
-    du catalogue devient son tag anglais.
+    La voix qui partageait la ligne du tag passe sur la ligne suivante.
+    Un libellé français du catalogue devient son tag anglais.
     """
     if not (texte or "").strip():
         return (texte or "").strip()
@@ -765,18 +852,20 @@ def mettre_en_forme_paroles(texte: str | None, projet=None) -> str:
         if not propre:
             continue
         if _LIGNE_BALISES.fullmatch(propre):
-            propre = _ligne_balises_mise_en_forme(propre, projet)
-            if not propre:
-                continue
-            kind = "section" if _ligne_ouvre_section(propre) else "voix"
+            items.extend(_ligne_en_items(propre, projet))
         else:
-            kind = "chant"
-        items.append((kind, propre))
+            items.append(("chant", propre))
     sortie: list[str] = []
+    precedent = ""
     for kind, propre in items:
-        if kind in {"section", "voix"} and sortie and sortie[-1] != "":
+        if not propre:
+            continue
+        if kind == "section" and sortie and sortie[-1] != "":
+            sortie.append("")
+        elif kind == "voix" and precedent == "chant" and sortie and sortie[-1] != "":
             sortie.append("")
         sortie.append(propre)
+        precedent = kind
     while sortie and sortie[-1] == "":
         sortie.pop()
     return "\n".join(sortie)
@@ -847,27 +936,35 @@ def _jetons_sections() -> set[str]:
 
 
 def _est_nom_de_section(nom: str, sections_connues=None) -> bool:
-    """Vrai si ce nom ouvre une section, et non une indication de voix."""
+    """Vrai si ce nom ouvre une section, et non une balise de voix.
+
+    On regarde le texte avant les deux-points. Une virgule dans ce texte,
+    ou plusieurs mots qui ne sont pas exactement un nom de section, laisse
+    la ligne dans la section déjà ouverte. Un seul mot qui est un morceau
+    d'un nom du catalogue ouvre encore une section, comme [Break].
+    """
     plein = " ".join((nom or "").split())
     if len(plein) < 2:
         return False
     base = _partie_avant_deux_points(plein)
+    if not base or "," in base:
+        return False
     from .catalogues import structure_catalogue
 
     options = list(structure_catalogue()["options"])
-    if _connue_dans_liste(base, options) or _connue_dans_liste(plein, options):
+    if _connue_dans_liste(base, options):
         return True
     from .noms_sections import est_nom_affiche
 
-    if est_nom_affiche(base) or est_nom_affiche(plein):
+    if est_nom_affiche(base):
         return True
     for connu in sections_connues or []:
         texte = " ".join(str(connu).split())
-        if texte and texte.casefold() in {plein.casefold(), base.casefold()}:
+        if texte and texte.casefold() == base.casefold():
             return True
-    jetons = _jetons_sections()
-    morceaux = [mot for mot in re.split(r"[\s:/]+", base.casefold()) if mot]
-    return any(mot in jetons for mot in morceaux)
+    if " " not in base and base.casefold() in _jetons_sections():
+        return True
+    return False
 
 
 def mot_ouvre_une_section(mot: str) -> bool:
@@ -1153,6 +1250,25 @@ def filtrer_chant_des_blocs(texte: str) -> tuple[str, list[str]]:
         if propre.strip():
             gardes.append(propre)
     return "\n".join(gardes), avertissements
+
+
+def balises_entete(lignes) -> str:
+    """Les lignes de balises en tête d'une section, ancien ou nouveau format.
+
+    Une ligne vide entre le tag et la voix ne coupe pas. La ligne chantée,
+    ou le tag de la section suivante, arrête la lecture.
+    """
+    prises: list[str] = []
+    for ligne in lignes or []:
+        brute = (ligne or "").strip()
+        if not brute:
+            continue
+        if not _LIGNE_BALISES.fullmatch(brute):
+            break
+        if prises and _ligne_ouvre_section(brute):
+            break
+        prises.append(brute)
+    return " ".join(prises)
 
 
 def aligner_balises(source: str, traduction: str) -> str:

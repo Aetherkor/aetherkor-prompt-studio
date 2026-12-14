@@ -52,7 +52,7 @@ def test_ligne_de_structure_et_balises():
         "intensité douce; débit chuchoté; chanté par : Female Vocal)"
     )
     assert construire_ligne_tags([section]) == (
-        "[Verse]: Female Vocal, Whisper, Soft, Melancholic"
+        "[Verse: Soft, Melancholic] / [Female Vocal, Whisper]"
     )
     assert construire_ligne_structure([]) == ""
     assert construire_ligne_structure(None) == ""
@@ -301,7 +301,9 @@ def test_interpretation_absente_ou_en_dernier():
         interpretation="distant horn",
     )
     assert construire_tags_section(avec)[-1] == "distant horn"
-    assert construire_ligne_tags([avec]).endswith(", distant horn")
+    assert construire_ligne_tags([avec]) == (
+        "[Verse: Soft, Melancholic, distant horn] / [Female Vocal, Whisper]"
+    )
     assert Section.depuis("Intro").interpretation == ""
 
 

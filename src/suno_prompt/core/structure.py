@@ -10,7 +10,7 @@ from .catalogues import (
     tonalite_autre,
 )
 from .modeles import Section
-from .texte import cle_section, indication_anglaise_courte, mot_ouvre_une_section
+from .texte import cle_section, indication_anglaise_courte, role_indication
 from .voix import balise_voix, mot_balise_voix, tag_anglais
 
 
@@ -288,15 +288,131 @@ def sections_qui_citent(structure, instrument: str) -> list[str]:
     return noms
 
 
+def _ajouter_mot(mots: list[str], mot: str) -> None:
+    propre = " ".join((mot or "").split())
+    if propre and propre.casefold() not in {item.casefold() for item in mots}:
+        mots.append(propre)
+
+
+def _mot_catalogue(segment: str) -> str:
+    traduit = tag_anglais(segment)
+    if traduit:
+        return traduit
+    return " ".join((segment or "").split())
+
+
+def _segments_indication(texte: str) -> list[str]:
+    """Morceaux audibles. Une phrase courte reste entière. Pas de plafond à deux mots."""
+    propre = " ".join((texte or "").split())
+    if not propre:
+        return []
+    if role_indication(propre) or indication_anglaise_courte(propre):
+        return [propre]
+    morceaux = []
+    for part in propre.split(","):
+        part = " ".join(part.split())
+        if part and (role_indication(part) or indication_anglaise_courte(part)):
+            morceaux.append(part)
+    return morceaux
+
+
+def _section_chantee(section: Section) -> bool:
+    """Une section qui porte une voix. L'instrumental pur reste à part."""
+    if getattr(section, "paroles", "") == "instrumental":
+        return False
+    if getattr(section, "paroles", "") in {"paroles", "vocalises"}:
+        return True
+    if list(getattr(section, "voix", None) or []):
+        return True
+    if list(getattr(section, "voix_citees", None) or []):
+        return True
+    if " ".join((getattr(section, "voix_libre", "") or "").split()):
+        return True
+    vocal = getattr(section, "vocal", "") or ""
+    return bool(vocal) and vocal != "auto"
+
+
+def repartir_balises(section: Section) -> tuple[list[str], list[str], list[str]]:
+    """Ambiance du tag de section, balise de voix, et ce qu'on entend sans voix.
+
+    L'intensité et l'atmosphère vont dans le tag de section. La façon de chanter
+    va dans la balise de voix. Sans voix, l'interprétation devient la balise de
+    ce qu'on entend. Rien d'audible n'est coupé au deuxième mot.
+    """
+    catalogue = structure_catalogue()
+    tags_voix = catalogue["tags_voix"]
+    tags_timbre = catalogue["tags_timbre"]
+    tags_vocal = catalogue["tags_vocal"]
+    tags_intensite = catalogue["tags_intensite"]
+    ambiance: list[str] = []
+    voix: list[str] = []
+    entendu: list[str] = []
+    chantee = _section_chantee(section)
+
+    def poser_voix(mot: str) -> None:
+        if chantee:
+            _ajouter_mot(voix, mot)
+        else:
+            _ajouter_mot(entendu, mot)
+
+    if chantee:
+        for nom in section.voix:
+            _ajouter_mot(voix, tags_voix.get(nom, tags_timbre.get(nom, nom)))
+        for segment in _segments_indication(section.voix_libre):
+            _ajouter_mot(voix, _mot_catalogue(segment))
+        if section.vocal in tags_vocal:
+            _ajouter_mot(voix, tags_vocal[section.vocal])
+    if section.intensite in tags_intensite:
+        _ajouter_mot(ambiance, tags_intensite[section.intensite])
+    for segment in _segments_indication(section.ambiance):
+        mot = _mot_catalogue(segment)
+        if chantee and role_indication(segment) == "voix":
+            _ajouter_mot(voix, mot)
+        else:
+            _ajouter_mot(ambiance, mot)
+    for segment in _segments_indication(section.interpretation):
+        mot = _mot_catalogue(segment)
+        role = role_indication(segment)
+        if not chantee:
+            if role == "energie":
+                _ajouter_mot(ambiance, mot)
+            else:
+                _ajouter_mot(entendu, mot)
+            continue
+        if role == "voix":
+            poser_voix(mot)
+        else:
+            _ajouter_mot(ambiance, mot)
+    return ambiance, voix, entendu
+
+
+def crochet_section(section: Section) -> str:
+    """Le tag de section : le nom, et l'ambiance audible s'il y en a."""
+    ambiance, _voix, _entendu = repartir_balises(section)
+    if ambiance:
+        return f"[{section.nom}: {', '.join(ambiance)}]"
+    return f"[{section.nom}]"
+
+
 def construire_ligne_tags(structure) -> str:
-    """Ex. « [Verse]: Female Vocal, Whisper, Soft »."""
+    """Ex. « [Verse: Soft, Melancholic] / [Female Vocal, Whisper] ».
+
+    La barre sépare le tag de section, la balise de voix, et ce qu'on entend
+    quand la section n'a pas de voix. Dans les paroles, la voix passe à la ligne.
+    """
     if not structure:
         return ""
     lignes = []
     for section in normaliser_structure(structure):
-        tags = construire_tags_section(section)
-        if tags:
-            lignes.append(f"[{section.nom}]: " + ", ".join(tags))
+        ambiance, voix, entendu = repartir_balises(section)
+        if not ambiance and not voix and not entendu:
+            continue
+        morceaux = [crochet_section(section)]
+        if voix:
+            morceaux.append(f"[{', '.join(voix)}]")
+        if entendu:
+            morceaux.append(f"[{', '.join(entendu)}]")
+        lignes.append(" / ".join(morceaux))
     return "; ".join(lignes)
 
 
@@ -525,33 +641,26 @@ def _balises_citees(section, projet) -> list[str]:
     return mots
 
 
-def _ouvre_section_voix(mot: str) -> bool:
-    """Vrai si le premier mot de la balise ouvrirait une section à lui seul."""
-    tete = mot.split(",", 1)[0].strip()
-    return mot_ouvre_une_section(tete) or mot_ouvre_une_section(mot)
+def _facon_a_joindre(section, mot: str) -> str:
+    """La façon de chanter de la section rejoint la balise de cette voix."""
+    _ambiance, voix, _entendu = repartir_balises(section)
+    presents = {part.strip().casefold() for part in mot.split(",") if part.strip()}
+    extra = [item for item in voix if item.casefold() not in presents]
+    if not extra:
+        return mot
+    return mot + ", " + ", ".join(extra)
 
 
-def _marque_voix(nom_section: str, mot: str, premiere: bool) -> str:
-    """Le tag à écrire. Un nom de section reste après les deux-points."""
-    if premiere or _ouvre_section_voix(mot):
-        return f"[{nom_section}: {mot}]"
-    return f"[{mot}]"
-
-
-def _forme_alternance(nom: str, section, projet) -> str:
-    mots = _balises_citees(section, projet)
+def _forme_alternance(section, projet) -> str:
+    mots = [_facon_a_joindre(section, mot) for mot in _balises_citees(section, projet)]
     if not mots:
         return ""
     nombre = _nombre_relique(section.repliques.get("lignes", 2))
     mot_ligne = _mot_lignes(nombre)
-    morceaux = [f"[{nom}: {mots[0]}]", f"{nombre} {mot_ligne} chantées"]
+    morceaux = [crochet_section(section), f"[{mots[0]}]", f"{nombre} {mot_ligne} chantées"]
     for mot in mots[1:]:
-        marque = _marque_voix(nom, mot, False)
-        if marque:
-            morceaux.append(f"puis {marque}")
-            morceaux.append(f"puis {nombre} {mot_ligne} chantées")
-        else:
-            morceaux.append(f"puis {nombre} {mot_ligne} chantées")
+        morceaux.append(f"puis [{mot}]")
+        morceaux.append(f"puis {nombre} {mot_ligne} chantées")
     fin = libelle_alternance(nombre)
     if nombre != 1:
         fin = fin[0].upper() + fin[1:]
@@ -560,8 +669,8 @@ def _forme_alternance(nom: str, section, projet) -> str:
     return ", ".join(morceaux) + f". {fin}."
 
 
-def _forme_liste(nom: str, repliques, projet) -> str:
-    morceaux = []
+def _forme_liste(section, repliques, projet) -> str:
+    morceaux = [crochet_section(section)]
     premiere = True
     for item in repliques:
         if not isinstance(item, dict):
@@ -569,17 +678,15 @@ def _forme_liste(nom: str, repliques, projet) -> str:
         cle = " ".join(str(item.get("voix") or "").split())
         if not cle:
             continue
-        mot = _balise_pour(cle, projet)
+        mot = _facon_a_joindre(section, _balise_pour(cle, projet))
         nombre = _nombre_relique(item.get("lignes", 2))
         if premiere:
-            morceaux.append(f"[{nom}: {mot}] ({nombre} {_mot_lignes(nombre)})")
+            morceaux.append(f"[{mot}] ({nombre} {_mot_lignes(nombre)})")
             premiere = False
             continue
-        marque = _marque_voix(nom, mot, False)
-        if marque:
-            morceaux.append(f"puis {marque} ({nombre} {_mot_lignes(nombre)})")
-        else:
-            morceaux.append(f"puis {nombre} {_mot_lignes(nombre)} chantées")
+        morceaux.append(f"puis [{mot}] ({nombre} {_mot_lignes(nombre)})")
+    if len(morceaux) == 1:
+        return ""
     return ", ".join(morceaux)
 
 
@@ -589,35 +696,40 @@ def forme_balises_section(section, projet) -> str:
         return ""
     if _reglage_inattendu(section.repliques):
         return ""
-    nom = section.nom
     repliques = section.repliques
     if isinstance(repliques, list):
-        return _forme_liste(nom, repliques, projet)
+        return _forme_liste(section, repliques, projet)
     if _est_alternance(repliques):
-        return _forme_alternance(nom, section, projet)
-    mots = _balises_citees(section, projet)
+        return _forme_alternance(section, projet)
+    mots = [_facon_a_joindre(section, mot) for mot in _balises_citees(section, projet)]
+    tete = crochet_section(section)
     if str(repliques or "").strip() == "ensemble":
         if len(mots) >= 2:
-            return f"[{nom}: {' & '.join(mots)}]"
+            return f"{tete}, [{' & '.join(mots)}]"
         if len(mots) == 1:
-            return f"[{nom}: {mots[0]}]. Une seule voix est citée."
+            return f"{tete}, [{mots[0]}]. Une seule voix est citée."
         return ""
     if mots:
-        return f"[{nom}: {mots[0]}]"
+        return f"{tete}, [{mots[0]}]"
     return ""
 
 
 PRINCIPE_VOIX_DANS_LA_BALISE = (
-    "Chaque personnage porte sa balise sur ses répliques : "
-    "son nom s'il en a un, puis son type, toutes ses façons, ses timbres "
+    "Chaque personnage porte sa balise sur sa propre ligne, avant chacune de ses "
+    "répliques, la première comprise. "
+    "Son nom s'il en a un, puis son type, toutes ses façons, ses timbres "
     "et ses techniques, en anglais, dans un seul crochet. "
-    "La première voix de la section s'écrit après les deux-points du tag de section. "
-    "Quand la voix change, sa balise ouvre une nouvelle ligne. "
+    "Le tag de section porte le nom de la section et son ambiance : "
+    "les mots anglais courts qui s'entendent, autant que l'ambiance en demande, "
+    "sans remplissage. "
+    "Une interprétation traduite reste : l'atmosphère et l'énergie rejoignent "
+    "le tag de section, la façon de chanter rejoint la balise de voix. "
     "Une ligne vide sépare deux sections, et deux changements de voix. "
-    "La balise est suivie tout de suite de sa première ligne chantée, sans ligne vide. "
+    "La balise de voix est suivie tout de suite de sa première ligne chantée, "
+    "sans ligne vide. "
     "Les lignes chantées ne contiennent que ce qu'on entend. "
-    "Un mot de voix qui est aussi un nom de section reste après les deux-points "
-    "du tag de section : il n'ouvre pas une ligne à lui seul."
+    "Si le nom du personnage est aussi un nom de section, le type de voix "
+    "reste dans le même crochet, sur sa propre ligne."
 )
 
 

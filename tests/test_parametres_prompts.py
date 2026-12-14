@@ -114,7 +114,7 @@ def test_prompt_paroles_contient_la_structure_et_la_langue():
     )
     systeme = messages_paroles(projet, "TAGSTYLEUNIQUE")[0]["content"]
     assert "[Verse] (4 lignes; rimes ABAB; ambiance : Melancholic; intensité douce; débit chuchoté; chanté par : Female Vocal)" in systeme
-    assert "[Verse]: Female Vocal, Whisper, Soft, Melancholic" in systeme
+    assert "[Verse: Soft, Melancholic] / [Female Vocal, Whisper]" in systeme
     assert "TAGSTYLEUNIQUE" in systeme
     assert "uniquement en Anglais" in systeme
     assert "screamo" in systeme
@@ -762,14 +762,16 @@ def test_les_repliques_decrites_dans_le_prompt_de_paroles():
         ],
     )
     systeme = messages_paroles(projet)[0]["content"]
-    assert "[Verse 1: Santa, Male Vocal]" in systeme
+    assert "[Verse 1: Santa, Male Vocal]" not in systeme
+    assert "[Santa, Male Vocal]" in systeme
     assert "[Groot, Male Vocal]" in systeme
     assert "[Groot] [Male Vocal]" not in systeme
     assert "Santa (2)" in systeme
     assert "Groot (2)" in systeme
     assert "4 lignes" in systeme
     assert "alternance toutes les 2 lignes" in systeme
-    assert "[Chorus: Santa, Male Vocal]" in systeme
+    assert "[Chorus: Santa, Male Vocal]" not in systeme
+    assert "[Chorus]" in systeme
     retouche = messages_retouche_paroles(projet, "", ["Verse 1"], "raccourcis")[0]["content"]
     assert "Santa (2)" in retouche
     assert "Groot (2)" in retouche
@@ -789,8 +791,9 @@ def test_un_couplet_sans_numero_n_est_pas_renomme():
         ],
     )
     systeme = messages_paroles(projet)[0]["content"]
-    assert systeme.count("[Verse: Santa, Male Vocal]") == 1
-    assert systeme.count("[Verse: Groot]") == 1
+    assert systeme.count("[Santa, Male Vocal]") == 1
+    assert systeme.count("[Groot]") == 1
+    assert "[Verse:" not in systeme
     assert "[Verse 1:" not in systeme
 
 
@@ -814,9 +817,10 @@ def test_une_balise_de_section_reste_sur_le_tag():
         ],
     )
     systeme = messages_paroles(projet)[0]["content"]
-    assert "[Verse: Santa]" in systeme
-    assert "[Verse: Bridge]" in systeme
-    assert "[Bridge]" not in systeme
+    assert "[Verse: Santa]" not in systeme
+    assert "[Verse: Bridge]" not in systeme
+    assert "[Santa]" in systeme
+    assert "puis [Bridge]" in systeme
 
 
 def test_les_tags_d_ensemble_voix_et_choeur():
@@ -846,7 +850,8 @@ def test_les_tags_d_ensemble_voix_et_choeur():
             ],
         )
     )[0]["content"]
-    assert "[Verse: Santa & Groot]" in ensemble
+    assert "[Verse: Santa & Groot]" not in ensemble
+    assert "[Santa & Groot]" in ensemble
     assert "[Verse 1:" not in ensemble
 
     numeros = messages_paroles(
@@ -862,7 +867,8 @@ def test_les_tags_d_ensemble_voix_et_choeur():
             ],
         )
     )[0]["content"]
-    assert "[Chorus: Voice 1]" in numeros
+    assert "[Chorus: Voice 1]" not in numeros
+    assert "[Voice 1]" in numeros
     assert "[Voice 2]" in numeros
 
     groupe = messages_paroles(
@@ -873,7 +879,8 @@ def test_les_tags_d_ensemble_voix_et_choeur():
             ],
         )
     )[0]["content"]
-    assert "[Chorus: Choir]" in groupe
+    assert "[Chorus: Choir]" not in groupe
+    assert "[Choir]" in groupe
 
 
 def test_le_style_nomme_la_relation_sans_exemple_de_genre():

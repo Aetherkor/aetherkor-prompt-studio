@@ -762,8 +762,8 @@ def test_consigne_d_interpretation_est_un_principe():
         CHANSON, ["Chorus"], "voix d'homme sur les refrains"
     )[0]["content"]
     assert (
-        "Chaque ligne qui suit le tag est recopiée à l'identique, mot pour mot ; "
-        "seule la ligne de balises évolue."
+        "Les lignes chantées sont recopiées à l'identique, mot pour mot. "
+        "Le tag de section et la balise de voix peuvent évoluer."
     ) in systeme
 
 

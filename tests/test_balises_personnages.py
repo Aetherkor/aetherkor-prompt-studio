@@ -7,7 +7,7 @@ from suno_prompt.core.structure import (
     construire_tags_section,
     forme_balises_section,
 )
-from suno_prompt.core.texte import mettre_en_forme_paroles
+from suno_prompt.core.texte import cle_section, decouper_sections, mettre_en_forme_paroles
 from suno_prompt.core.voix import balise_voix
 from tests.fakes import projet_valide
 
@@ -60,7 +60,9 @@ def test_chaque_personnage_a_sa_balise_sans_fusion():
     )
     projet = projet_valide(voix=[santa, groot], structure=[couplet])
     forme = forme_balises_section(couplet, projet)
-    assert "[Verse: Santa, Male Vocal, Whisper, Rap, Deep, Vibrato, hall]" in forme
+    assert forme.startswith("[Verse], ")
+    assert "[Verse:" not in forme
+    assert "[Santa, Male Vocal, Whisper, Rap, Deep, Vibrato, hall]" in forme
     assert "[Groot, Female Vocal, Spoken, Airy]" in forme
     assert "[Voice 1]" not in forme
     assert "[Groot] [Female Vocal]" not in forme
@@ -79,8 +81,13 @@ def test_un_nom_de_section_reste_apres_les_deux_points():
         repliques=[{"voix": "pont", "lignes": 2}],
     )
     forme = forme_balises_section(section, projet_valide(voix=[pont], structure=[section]))
-    assert "[Verse: Bridge, Male Vocal]" in forme
+    assert "[Bridge, Male Vocal]" in forme
+    assert "[Verse:" not in forme
     assert "[Bridge]" not in forme
+    texte = "[Verse]\n[Bridge, Male Vocal]\nligne un\nligne deux"
+    blocs = decouper_sections(texte)
+    assert len(blocs) == 1
+    assert cle_section(blocs[0].nom) == "verse"
 
 
 def test_la_ligne_vide_separe_les_prises_et_pas_la_balise_du_chant():
@@ -91,21 +98,24 @@ def test_la_ligne_vide_separe_les_prises_et_pas_la_balise_du_chant():
         projet,
     )
     assert texte == (
-        "[Verse: Santa, Male Vocal, Whisper, Rap, Deep, Vibrato, hall]\n"
+        "[Verse]\n"
+        "[Santa, Male Vocal, Whisper, Rap, Deep, Vibrato, hall]\n"
         "ligne un\n"
         "ligne deux\n"
         "\n"
         "[Groot, Female Vocal, Spoken, Airy]\n"
         "ligne trois\n"
         "\n"
-        "[Chorus: Santa, Male Vocal, Whisper, Rap, Deep, Vibrato, hall]\n"
+        "[Chorus]\n"
+        "[Santa, Male Vocal, Whisper, Rap, Deep, Vibrato, hall]\n"
         "refrain"
     )
     groupe = mettre_en_forme_paroles(
         "[Verse] [Female Vocal] [Whisper]\nbonjour\n[Parlé]\nsalut\n[Chorus]\nfin"
     )
     assert groupe == (
-        "[Verse: Female Vocal, Whisper]\n"
+        "[Verse]\n"
+        "[Female Vocal, Whisper]\n"
         "bonjour\n"
         "\n"
         "[Spoken]\n"
@@ -115,9 +125,11 @@ def test_la_ligne_vide_separe_les_prises_et_pas_la_balise_du_chant():
         "fin"
     )
     assert mettre_en_forme_paroles("[Intro] [warm pads, soft]\n[Drop] [acid stab]") == (
-        "[Intro] [warm pads, soft]\n"
+        "[Intro]\n"
+        "[warm pads, soft]\n"
         "\n"
-        "[Drop] [acid stab]"
+        "[Drop]\n"
+        "[acid stab]"
     )
 
 

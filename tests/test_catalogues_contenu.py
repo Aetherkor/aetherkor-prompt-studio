@@ -98,10 +98,10 @@ def test_sax_entre_dans_les_balises_et_saxo_non():
 
     assert construire_ligne_tags(
         [Section(nom="Solo", interpretation="Soprano sax solo")]
-    ) == "[Solo]: Soprano sax solo"
+    ) == "[Solo] / [Soprano sax solo]"
     assert construire_ligne_tags(
         [Section(nom="Solo", interpretation="tenor sax solo")]
-    ) == "[Solo]: tenor sax solo"
+    ) == "[Solo] / [tenor sax solo]"
     assert construire_ligne_tags(
         [Section(nom="Solo", interpretation="Soprano saxo")]
     ) == ""
