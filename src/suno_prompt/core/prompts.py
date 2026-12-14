@@ -218,6 +218,14 @@ PRINCIPES_ARRANGEUR = (
     "pas des descriptions isolées.\n"
 )
 
+PRINCIPES_VOCALISES = (
+    "- Un motif mélodique, une suite de sons reconnaissable, revient comme un refrain "
+    "et se transforme un peu au fil du morceau.\n"
+    "- Les syllabes sont choisies pour leur couleur : douces et ouvertes "
+    "pour les passages calmes, plus percutantes pour les passages intenses, "
+    "toujours en accord avec l'ambiance de la section.\n"
+)
+
 RAPPEL_IMAGES = (
     "- Choisis des images et un vocabulaire propres à ce morceau, tirés de son "
     "thème, de son genre et de son ambiance.\n"
@@ -226,6 +234,12 @@ RAPPEL_IMAGES = (
 RAPPEL_IMAGES_TITRE = (
     "- Le titre s'appuie sur le thème de ce morceau, sans image toute faite "
     "qui irait à n'importe quelle chanson.\n"
+)
+
+PRINCIPE_TITRE_DES_PAROLES = (
+    "- Le titre vient de la phrase du refrain ou de l'image la plus forte du texte. "
+    "Il peut reprendre ces mots tels quels ou les condenser. "
+    "Il reste dans la langue du titre.\n"
 )
 
 
@@ -368,6 +382,7 @@ def _messages_vocalises(projet, style_prompt: str = "") -> list[dict]:
         f"- {PRINCIPE_VOIX_SANS_PAROLES}\n"
         "- Chaque ligne vocale a la même mise en page qu'une ligne chantée : "
         "des syllabes et des sons, placés sur la mélodie.\n"
+        + PRINCIPES_VOCALISES
         + regle_structure
         + regle_tags
         + regle_exclusion(exclude)
@@ -897,13 +912,17 @@ def messages_compression_style(texte: str) -> list[dict]:
     return _couple(systeme, texte)
 
 
-def messages_titre(projet, consigne: str = "") -> list[dict]:
+def messages_titre(projet, consigne: str = "", paroles: str = "") -> list[dict]:
     langue = projet.langue or "Français"
     exclude = exclusions_du_projet(projet)
+    texte = str(paroles or "").strip()
+    if not texte or getattr(projet, "instrumental", False) or morceau_sans_mots(projet):
+        texte = ""
     systeme = (
         "Tu écris un seul titre de chanson, court et accrocheur.\n"
         f"- Écris le titre uniquement en {langue}.\n"
         + RAPPEL_IMAGES_TITRE
+        + (PRINCIPE_TITRE_DES_PAROLES if texte else "")
         + "- 2 à 6 mots, une seule ligne, sans point final.\n"
         "- Pas de guillemets, pas de « Titre : », pas de sous-titre "
         "après un deux-points ou un tiret.\n"
@@ -916,6 +935,7 @@ def messages_titre(projet, consigne: str = "") -> list[dict]:
         f"Thème : {projet.theme}\n"
         f"Style musical : {projet.style_musical()}\n"
         + (f"Éléments à exclure : {_afficher_exclusions(exclude)}\n" if exclude else "")
+        + (f"Paroles :\n{texte}\n" if texte else "")
         + (
             f"Consigne de retouche : {str(consigne).strip()}\n"
             if str(consigne or "").strip()

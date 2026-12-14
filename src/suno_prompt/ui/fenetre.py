@@ -474,7 +474,12 @@ class FenetrePrincipale(QMainWindow):
             )
         elif cible == "titre":
             action = lambda etape, annule: retoucher_titre(
-                projet, client, consigne, etape=etape, annule=annule
+                projet,
+                client,
+                consigne,
+                etape=etape,
+                annule=annule,
+                paroles=paroles,
             )
         elif cible == "interpretation":
             action = lambda etape, annule: retoucher_interpretation(

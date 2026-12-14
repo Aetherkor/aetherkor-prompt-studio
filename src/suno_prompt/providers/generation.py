@@ -659,8 +659,16 @@ def _produire_traduction(
     )
 
 
-def _produire_titre(projet, client, annule, consigne: str = "", *, type_appel: str = "titre") -> _Morceau:
-    messages = messages_titre(projet, consigne)
+def _produire_titre(
+    projet,
+    client,
+    annule,
+    consigne: str = "",
+    *,
+    type_appel: str = "titre",
+    paroles: str = "",
+) -> _Morceau:
+    messages = messages_titre(projet, consigne, paroles)
     try:
         reponse = _completer(
             client,
@@ -874,7 +882,7 @@ def _suite(projet, client, paroles, plafond, etape, annule, parallele, usages, e
                             ),
                         ),
                     ),
-                    ("titre", lambda: _produire_titre(projet, client, annule)),
+                    ("titre", lambda: _produire_titre(projet, client, annule, paroles=paroles)),
                 ]
             )
             traduction = _appliquer_morceau(
@@ -905,7 +913,7 @@ def _suite(projet, client, paroles, plafond, etape, annule, parallele, usages, e
                 return traduction, titre, True
             _dire(etape, "Titre…")
             titre = _appliquer_morceau(
-                _produire_titre(projet, client, annule),
+                _produire_titre(projet, client, annule, paroles=paroles),
                 usages,
                 etapes,
                 avertissements,
@@ -1690,7 +1698,15 @@ def retoucher_interpretation(
     )
 
 
-def retoucher_titre(projet, client, consigne: str = "", *, etape=None, annule=None) -> ResultatGeneration:
+def retoucher_titre(
+    projet,
+    client,
+    consigne: str = "",
+    *,
+    etape=None,
+    annule=None,
+    paroles: str = "",
+) -> ResultatGeneration:
     """Nouveau titre. Les paroles et le style ne sont pas renvoyés."""
     _garder(annule)
     _dire(etape, "Titre…")
@@ -1699,7 +1715,14 @@ def retoucher_titre(projet, client, consigne: str = "", *, etape=None, annule=No
     avertissements: list[str] = []
     temperature_reduite: list[bool] = []
     titre = _appliquer_morceau(
-        _produire_titre(projet, client, annule, consigne, type_appel="retouche_titre"),
+        _produire_titre(
+            projet,
+            client,
+            annule,
+            consigne,
+            type_appel="retouche_titre",
+            paroles=paroles,
+        ),
         usages,
         etapes,
         avertissements,

@@ -18,11 +18,11 @@ def formater_messages(messages: list[dict]) -> str:
     return "\n\n".join(blocs)
 
 
-def texte_apercu(projet, partie: str, prompt_style: str = "") -> str:
+def texte_apercu(projet, partie: str, prompt_style: str = "", paroles: str = "") -> str:
     if partie == "style":
         return formater_messages(messages_style(projet))
     if partie == "titre":
-        return formater_messages(messages_titre(projet))
+        return formater_messages(messages_titre(projet, "", paroles))
     if projet.instrumental:
         style = prompt_style if projet.enrichir_paroles_style else ""
         return formater_messages(messages_structure_instrumentale(projet, style))

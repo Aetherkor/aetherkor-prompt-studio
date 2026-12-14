@@ -84,7 +84,7 @@ def appels_estimes_retouche(projet, retouche, paroles: str, style: str) -> list[
     if cible == "style":
         return [(messages_style(projet, consigne), MAX_TOKENS_STYLE)]
     if cible == "titre":
-        return [(messages_titre(projet, consigne), MAX_TOKENS_TITRE)]
+        return [(messages_titre(projet, consigne, paroles), MAX_TOKENS_TITRE)]
     plafond = max_tokens_longueur(getattr(projet, "longueur", "") or "Moyenne")
     if cible == "interpretation":
         appels = [

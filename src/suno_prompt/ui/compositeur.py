@@ -1020,7 +1020,12 @@ class Compositeur(QWidget):
     def actualiser_apercu(self) -> None:
         partie = self.choix_apercu.currentData() or "style"
         self.zone_apercu.setPlainText(
-            texte_apercu(self.lire_projet(), partie, self.resultats.style.toPlainText())
+            texte_apercu(
+                self.lire_projet(),
+                partie,
+                self.resultats.style.toPlainText(),
+                self.resultats.paroles.toPlainText(),
+            )
         )
 
     def vider(self) -> None:
