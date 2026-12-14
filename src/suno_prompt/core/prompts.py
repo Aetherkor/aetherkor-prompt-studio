@@ -188,6 +188,20 @@ PRINCIPE_IMAGES = (
     "autre chanson.\n"
 )
 
+PRINCIPES_PAROLIER = (
+    "- Avant d'écrire, l'IA fixe en interne une intention : l'idée centrale, "
+    "l'émotion, et le point de vue (qui parle, à qui). "
+    "Cette intention guide les paroles et reste hors du résultat.\n"
+    "- Chaque section apporte du neuf : les couplets font avancer l'histoire, "
+    "le refrain porte le cœur du message, le pont change le regard.\n"
+    "- Des images concrètes et des détails sensoriels donnent corps à l'idée.\n"
+    "- Des lignes chantables : dans une même section, des lignes "
+    "de longueur régulière, des rimes ou des sonorités qui reviennent, "
+    "un rythme adapté à l'énergie et au tempo du morceau.\n"
+    "- Le refrain repose sur une phrase courte et mémorable, assez forte "
+    "pour pouvoir donner son titre au morceau.\n"
+)
+
 RAPPEL_IMAGES = (
     "- Choisis des images et un vocabulaire propres à ce morceau, tirés de son "
     "thème, de son genre et de son ambiance.\n"
@@ -510,6 +524,7 @@ def messages_paroles(projet, style_prompt: str = "") -> list[dict]:
         + f"- {PRINCIPE_BALISE_AUDIBLE}\n"
         + f"- {PRINCIPE_DUO}\n"
         + PRINCIPE_IMAGES
+        + PRINCIPES_PAROLIER
         + regle_structure
         + regle_instrumental
         + regle_tags
