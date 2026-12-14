@@ -202,6 +202,22 @@ PRINCIPES_PAROLIER = (
     "pour pouvoir donner son titre au morceau.\n"
 )
 
+PRINCIPES_ARRANGEUR = (
+    "- Avant de poser les sections, pense le voyage du morceau : "
+    "le départ, la montée, le sommet et la fin. "
+    "L'intensité varie d'une section à l'autre au lieu de rester plate.\n"
+    "- Chaque section a un rôle : l'intro accroche, le couplet installe, "
+    "la montée crée l'attente, le refrain ou le drop libère, "
+    "le pont ou le break apporte un contraste, l'outro referme.\n"
+    "- Le morceau a du contraste et au moins un moment qui surprend : "
+    "un passage plus calme avant le sommet, un break, "
+    "ou un dernier refrain ou drop plus grand que les autres.\n"
+    "- Le premier moment fort arrive assez tôt pour retenir l'auditeur, "
+    "au moment qui convient au genre.\n"
+    "- Les ambiances des sections forment une progression liée au thème, "
+    "pas des descriptions isolées.\n"
+)
+
 RAPPEL_IMAGES = (
     "- Choisis des images et un vocabulaire propres à ce morceau, tirés de son "
     "thème, de son genre et de son ambiance.\n"
@@ -317,6 +333,7 @@ def _messages_vocalises(projet, style_prompt: str = "") -> list[dict]:
         regle_structure = (
             "- Propose une forme adaptée au genre. Les tags de section sont en anglais, "
             "entre crochets, seuls au début de leur ligne.\n"
+            + PRINCIPES_ARRANGEUR
         )
     if ligne_tags:
         regle_tags = (
@@ -404,6 +421,7 @@ def messages_paroles(projet, style_prompt: str = "") -> list[dict]:
             "- Propose une forme adaptée au genre. Les tags de section sont en anglais, "
             "entre crochets, seuls au début de leur ligne. Selon le genre, cette forme "
             "peut inclure des sections comme Build-up, Drop, Break ou Post-chorus.\n"
+            + PRINCIPES_ARRANGEUR
         )
     regle_instrumental = (
         "- Certaines sections peuvent être marquées « instrumental (sans "
@@ -570,8 +588,9 @@ def messages_structure_instrumentale(projet, style_prompt: str = "") -> list[dic
         regle_forme = (
             "- Propose une forme adaptée au genre, avec des tags de sections "
             "anglais, de préférence pris dans le catalogue de l'application. "
-            "Quelques sections bien caractérisées valent mieux qu'une longue suite "
-            "uniforme.\n"
+            "Chaque section a un caractère clair. Un morceau long peut en avoir "
+            "beaucoup si chacune se distingue.\n"
+            + PRINCIPES_ARRANGEUR
         )
     exclude = exclusions_du_projet(projet)
     regle_exclure = regle_exclusion(exclude)
@@ -1084,11 +1103,13 @@ def messages_parametres(brief: str, theme: str, audace: str = "équilibrée") ->
         "Choisis 2 à 5 valeurs les plus justes. "
         "Ce sont des tableaux JSON de chaînes, pas une seule chaîne séparée par des virgules.\n"
         "- Musique instrumentale : laisse « voix_types » et « voix_timbres » vides.\n"
-        "- « structure » : 6 à 10 sections. Reste près de 6 si la chanson est courte, "
-        "près de 10 si elle est longue. La structure suit la forme que demande "
+        "- « structure » : le nombre de sections suit le genre, la durée demandée "
+        "et l'idée de l'utilisateur. Un morceau court peut en avoir 4, "
+        "une longue track 12 ou plus. La structure suit la forme que demande "
         "l'idée de l'utilisateur. Les noms de sections sont écrits en anglais, "
         "d'abord un nom de la liste. Une autre valeur courte et précise est gardée "
         "et signalée.\n"
+        f"{PRINCIPES_ARRANGEUR}"
         "- Chaque section est un objet avec ces clés : nom, lignes, rimes, ambiance, "
         "intensite, vocal, paroles, voix, voix_libre.\n"
         "- « lignes » : un entier de 0 à 80. 0 signifie libre.\n"
@@ -1173,7 +1194,8 @@ def messages_parametres(brief: str, theme: str, audace: str = "équilibrée") ->
         '"voix": ["…"], "cite": ["…"], "repliques": "…", "voix_libre": ""}\n'
         "  ]\n"
         "}\n"
-        "La structure réelle compte 6 à 10 sections, pas seulement celles de l'exemple.\n"
+        "La structure réelle suit le genre, la durée et l'idée, "
+        "et elle peut compter plus de sections que l'exemple.\n"
         "Rappel : les noms de sections sont écrits en anglais. "
         "Une autre valeur courte et précise est gardée et signalée. "
         "La réponse commence par { et finit par }. Un seul objet JSON, "
@@ -1356,13 +1378,16 @@ def _systeme_assistant(
         "Prends d'abord une valeur de la liste, copie les chaînes exactement, "
         "en tableaux JSON. Si l'idée demande autre chose, écris une valeur courte "
         "et précise : elle sera signalée hors catalogue.\n"
-        "- structure : 6 à 10 sections ; chaque section a les clés nom, lignes, "
+        "- structure : le nombre de sections suit le genre, la durée demandée "
+        "et l'idée de l'utilisateur. Un morceau court peut en avoir 4, "
+        "une longue track 12 ou plus. Chaque section a les clés nom, lignes, "
         "rimes, ambiance, intensite, vocal, paroles, voix, cite, repliques, voix_libre, "
         "interpretation, langue. La structure suit la forme que demande l'idée de l'utilisateur. "
         "Les noms de sections sont écrits en anglais, d'abord un nom de la liste. "
         "Une autre valeur courte et précise est gardée et signalée. "
         "« langue » d'une section est vide, ou une seule langue de la liste : "
         "vide signifie la langue principale du morceau.\n"
+        f"{PRINCIPES_ARRANGEUR}"
         f"- intensite : {', '.join(catalogue['intensites'])}. "
         f"vocal : {', '.join(catalogue['vocal_styles'])}. "
         f"paroles : {', '.join(catalogue['section_paroles'])}.\n"

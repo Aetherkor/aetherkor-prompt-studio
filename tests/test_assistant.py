@@ -76,7 +76,7 @@ def test_lire_json_valide_entoure_et_virgule_finale():
 
 def test_lire_champ_inconnu_et_valeur_hors_limites():
     structure = [{"nom": "Couplet", "interpretation": "[war drums]\ndistant horn"}]
-    structure.extend({"nom": "Intro"} for _ in range(13))
+    structure.extend({"nom": "Intro"} for _ in range(30))
     texte = json.dumps(
         {
             "message": "voilà",
@@ -104,7 +104,7 @@ def test_lire_champ_inconnu_et_valeur_hors_limites():
     assert "inconnu" not in lu.proposition
     assert len(lu.proposition["exclude"]) == 200
     assert "\n" not in lu.proposition["exclude"]
-    assert len(lu.proposition["structure"]) == 12
+    assert len(lu.proposition["structure"]) == 24
     assert lu.proposition["structure"][0]["nom"] == "Verse"
     assert lu.proposition["structure"][0]["interpretation"] == "war drums distant horn"
     assert "[" not in lu.proposition["structure"][0]["interpretation"]

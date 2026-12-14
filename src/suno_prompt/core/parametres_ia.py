@@ -24,7 +24,7 @@ from .texte import blocs_cites
 _MAX_STYLES = 8
 _MAX_INSTRUMENTS = 8
 _MAX_VOIX = 4
-_MAX_SECTIONS = 12
+_MAX_SECTIONS = 24
 _MAX_LIGNES = 80
 _TEMPO_MIN = 40
 _TEMPO_MAX = 300

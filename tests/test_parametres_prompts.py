@@ -196,7 +196,8 @@ def test_prompts_privilegient_une_sortie_stable():
     utilisateur = parametres[1]["content"]
     assert "copie les chaînes exactement" in systeme_parametres
     assert "crié / scream" in systeme_parametres
-    assert "6 à 10" in systeme_parametres
+    assert "6 à 10" not in systeme_parametres
+    assert "le nombre de sections suit le genre" in systeme_parametres
     assert "Ne le contredis pas" in utilisateur
     assert "commence par {" in utilisateur
 
@@ -463,7 +464,7 @@ def test_assainir_parametres_donne_le_meme_resultat():
             },
             {"nom": "Toto"},
             "Refrain",
-            *[{"nom": "Verse"} for _ in range(12)],
+            *[{"nom": "Verse"} for _ in range(30)],
         ],
     }
     for fabrique in (
@@ -486,7 +487,7 @@ def test_assainir_parametres_donne_le_meme_resultat():
     assert propre["tempo_bpm"] == 96
     assert "tempo_bpm" not in assainir_parametres({"tempo_bpm": 20})
     assert "tempo_bpm" not in assainir_parametres({"tempo_bpm": "Auto"})
-    assert len(propre["structure"]) == 12
+    assert len(propre["structure"]) == 24
     assert [section["nom"] for section in propre["structure"][:2]] == ["Verse", "Toto"]
     interpretation = propre["structure"][0]["interpretation"]
     assert "[" not in interpretation
