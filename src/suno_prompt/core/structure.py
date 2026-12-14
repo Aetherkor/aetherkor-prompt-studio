@@ -902,11 +902,121 @@ def relation_des_voix(projet) -> str:
             morceaux.append(f"{section.nom} : questions-réponses")
         elif str(repliques or "").strip() == "ensemble":
             morceaux.append(f"{section.nom} : ensemble")
+        elif str(repliques or "").strip() == "une voix":
+            morceaux.append(f"{section.nom} : une voix")
         if _contraste_de_section(section, projet):
             contraste = True
     if contraste:
         morceaux.append("contraste")
     return "; ".join(morceaux)
+
+
+def _famille_section(nom: str) -> str:
+    """Nom de rôle sans le numéro final : « Verse 2 » et « Verse » vont ensemble."""
+    texte = " ".join((nom or "").split())
+    morceaux = texte.split(" ")
+    if len(morceaux) >= 2 and morceaux[-1].isdigit():
+        morceaux.pop()
+    return " ".join(morceaux).casefold()
+
+
+def _pluriel_role(famille: str) -> str:
+    if famille.endswith(("s", "x", "z", "ch", "sh")):
+        return famille + "es"
+    if len(famille) > 1 and famille.endswith("y") and famille[-2] not in "aeiou":
+        return famille[:-1] + "ies"
+    return famille + "s"
+
+
+def _nombre_cites(section) -> int:
+    vus = []
+    for cle in getattr(section, "voix_citees", None) or []:
+        propre = " ".join(str(cle).split())
+        if propre and propre not in vus:
+            vus.append(propre)
+    return len(vus)
+
+
+def _voix_distinctes_liste(repliques) -> list[str]:
+    vues = []
+    for item in repliques:
+        if not isinstance(item, dict):
+            continue
+        cle = " ".join(str(item.get("voix") or "").split())
+        if cle and cle not in vues:
+            vues.append(cle)
+    return vues
+
+
+def _mode_deroule(section) -> str:
+    """Mode anglais du réglage. Vide si le réglage ne dit pas qui chante."""
+    repliques = section.repliques
+    if _est_alternance(repliques):
+        return "call-and-response"
+    if isinstance(repliques, list) and repliques:
+        voix = _voix_distinctes_liste(repliques)
+        if len(voix) >= 2:
+            return "call-and-response"
+        if len(voix) == 1:
+            return "solo"
+        return ""
+    if str(repliques or "").strip() == "ensemble":
+        nombre = _nombre_cites(section)
+        if nombre == 2:
+            return "duet"
+        if nombre == 3:
+            return "trio"
+        return "ensemble"
+    if str(repliques or "").strip() == "une voix":
+        return "solo"
+    return ""
+
+
+def _tag_deroule(groupe: dict) -> str:
+    if groupe["nombre"] == 1:
+        role = " ".join(str(groupe["nom"]).split()).casefold()
+    else:
+        role = _pluriel_role(groupe["famille"])
+    return f"{groupe['mode']} {role}"
+
+
+def deroule_des_voix(projet) -> str:
+    """Tags anglais du déroulé réel. Vide quand le morceau n'a qu'une voix.
+
+    Les sections de même rôle et de même mode se regroupent, dans l'ordre
+    de leur première apparition. Un couplet d'un autre mode garde son tag.
+    """
+    if projet is None or getattr(projet, "instrumental", False):
+        return ""
+    if len(getattr(projet, "voix", None) or []) < 2:
+        return ""
+    groupes: list[dict] = []
+    for section in getattr(projet, "structure", None) or []:
+        if getattr(section, "paroles", "") == "instrumental":
+            continue
+        if _reglage_inattendu(section.repliques):
+            continue
+        mode = _mode_deroule(section)
+        famille = _famille_section(getattr(section, "nom", ""))
+        if not mode or not famille:
+            continue
+        groupe = None
+        for candidat in groupes:
+            if candidat["famille"] == famille and candidat["mode"] == mode:
+                groupe = candidat
+                break
+        if groupe is None:
+            groupes.append({
+                "famille": famille,
+                "mode": mode,
+                "nombre": 1,
+                "nom": section.nom,
+            })
+            continue
+        groupe["nombre"] += 1
+    if not groupes:
+        return ""
+    return ", ".join(_tag_deroule(groupe) for groupe in groupes)
 
 
 def caracteriser_personnages(projet) -> str:

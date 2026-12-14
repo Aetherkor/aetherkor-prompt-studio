@@ -1006,6 +1006,107 @@ def _ramener_ambiances(items: list[tuple[str, str]], projet) -> list[tuple[str, 
     return sortie
 
 
+_PAS_REPRISE_VOIX = 4
+_MIN_LIGNES_APRES_REPRISE = 3
+
+
+def _nom_tag_section(texte: str) -> str:
+    interieur = (texte or "").strip()
+    if interieur.startswith("[") and interieur.endswith("]"):
+        interieur = interieur[1:-1]
+    return interieur.split(":", 1)[0].strip()
+
+
+def _sections_par_occurrence(projet) -> dict[tuple[str, int], object]:
+    index: dict[tuple[str, int], object] = {}
+    vus: dict[str, int] = {}
+    for section in getattr(projet, "structure", None) or []:
+        cle = cle_section(getattr(section, "nom", ""))
+        if not cle:
+            continue
+        rang = vus.get(cle, 0)
+        vus[cle] = rang + 1
+        index[(cle, rang)] = section
+    return index
+
+
+def _section_solo(section) -> bool:
+    """Une section chantée par une seule voix, d'après son réglage."""
+    if section is None:
+        return False
+    if getattr(section, "paroles", "") in {"instrumental", "vocalises"}:
+        return False
+    return str(getattr(section, "repliques", "") or "").strip() == "une voix"
+
+
+def _reprendre_voix_solo(items, section):
+    """Recopie la balise de voix au long d'un solo, à l'identique.
+
+    La copie tombe toutes les 4 lignes chantées, seulement s'il reste
+    au moins 3 lignes chantées après elle. Une alternance, un ensemble
+    ou une section courte ne sont pas touchés.
+    """
+    if not _section_solo(section):
+        return items
+    voix = [indice for indice, (kind, _) in enumerate(items) if kind == "voix"]
+    if len(voix) != 1:
+        return items
+    indice = voix[0]
+    tag = items[indice][1]
+    total = sum(1 for kind, _ in items[indice + 1 :] if kind == "chant")
+    coupures = []
+    pas = _PAS_REPRISE_VOIX
+    while pas < total and total - pas >= _MIN_LIGNES_APRES_REPRISE:
+        coupures.append(pas)
+        pas += _PAS_REPRISE_VOIX
+    if not coupures:
+        return items
+    voulues = set(coupures)
+    resultat = []
+    rang = 0
+    vu_voix = False
+    for item in items:
+        if not vu_voix:
+            resultat.append(item)
+            if item[0] == "voix":
+                vu_voix = True
+            continue
+        if item[0] == "chant":
+            if rang in voulues:
+                resultat.append(("voix", tag))
+            resultat.append(item)
+            rang += 1
+            continue
+        resultat.append(item)
+    return resultat
+
+
+def _repeter_balises_solo(items, projet):
+    if projet is None or not getattr(projet, "structure", None):
+        return items
+    index = _sections_par_occurrence(projet)
+    vus: dict[str, int] = {}
+    sortie = []
+    curseur = 0
+    taille = len(items)
+    while curseur < taille:
+        kind, texte = items[curseur]
+        if kind != "section":
+            sortie.append(items[curseur])
+            curseur += 1
+            continue
+        bloc = [items[curseur]]
+        curseur += 1
+        while curseur < taille and items[curseur][0] != "section":
+            bloc.append(items[curseur])
+            curseur += 1
+        cle = cle_section(_nom_tag_section(texte))
+        rang = vus.get(cle, 0)
+        vus[cle] = rang + 1
+        sortie.extend(_reprendre_voix_solo(bloc, index.get((cle, rang))))
+    return sortie
+
+
 def mettre_en_forme_paroles(texte: str | None, projet=None) -> str:
     """Ligne vide entre sections et entre voix, jamais entre une balise et son chant.
 
@@ -1024,6 +1125,7 @@ def mettre_en_forme_paroles(texte: str | None, projet=None) -> str:
         else:
             items.append(("chant", propre))
     items = _ramener_ambiances(items, projet)
+    items = _repeter_balises_solo(items, projet)
     sortie: list[str] = []
     precedent = ""
     for kind, propre in items:

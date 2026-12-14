@@ -31,6 +31,7 @@ from .structure import (
     construire_ligne_tags,
     caracteriser_personnages,
     consigne_forme_voix,
+    deroule_des_voix,
     consigne_indications_audibles,
     contexte_du_projet,
     decrire_liste,
@@ -72,11 +73,10 @@ PRINCIPE_BALISE_AUDIBLE = (
     "instrument, effet), en quelques mots anglais ; l'histoire de la section guide les paroles."
 )
 PRINCIPE_BRUITAGES = (
-    "Un bruit ou une ambiance sonore décrits par l'utilisateur deviennent "
+    "Un bruit ou une ambiance sonore devient "
     "des instruments, des rythmes et des textures que Suno sait jouer. "
-    "Des percussions métalliques régulières peuvent évoquer un train, "
-    "une note qui glisse peut évoquer un sifflet. "
-    "Ce principe vaut pour tous les genres."
+    "Ce principe vaut pour le style, pour le tag de section "
+    "et pour la balise de ce qu'on entend, dans tous les genres."
 )
 PRINCIPE_INDICATIONS_AUDIBLES = (
     "Chaque voix libre, chaque interprétation et chaque indication libre d'une voix "
@@ -482,7 +482,9 @@ def messages_paroles(projet, style_prompt: str = "") -> list[dict]:
         + PRINCIPE_SECTION_INSTRUMENTALE
         + " N'écris aucune parole : le tag de la section "
         "est suivi de cette balise "
-        "(instrument et nuance, en anglais, entre crochets).\n"
+        "(instrument et nuance, en anglais, entre crochets). "
+        + PRINCIPE_BRUITAGES
+        + "\n"
         "- Les sections marquées « avec paroles » doivent impérativement "
         "contenir des paroles chantées.\n"
     )
@@ -670,6 +672,8 @@ def messages_structure_instrumentale(projet, style_prompt: str = "") -> list[dic
         "puis une seule balise de ce qu'on entend, en anglais, sur la ligne suivante. "
         "Pas de balise de voix. "
         + PRINCIPE_SECTION_INSTRUMENTALE
+        + " "
+        + PRINCIPE_BRUITAGES
         + " Aucune ligne chantée, aucune onomatopée chantée.\n"
         "- Les tags de sections sont en anglais, entre crochets, jamais en français.\n"
         "- Ton but : que ce morceau-là sonne au mieux dans Suno, dans l'esprit "
@@ -768,6 +772,7 @@ def messages_style(projet, consigne: str = "") -> list[dict]:
         )
     elif voix:
         contenu += f"Voix demandée : {voix}\n"
+    deroule = ""
     if not projet.instrumental:
         personnages = caracteriser_personnages(projet)
         if personnages:
@@ -775,6 +780,12 @@ def messages_style(projet, consigne: str = "") -> list[dict]:
         relation = relation_des_voix(projet)
         if relation:
             contenu += f"Relation des voix : {relation}.\n"
+        deroule = deroule_des_voix(projet)
+        if deroule:
+            contenu += (
+                f"Déroulé des voix : {deroule}.\n"
+                "Recopie ce déroulé tel quel dans le prompt de style.\n"
+            )
     else:
         relation = ""
     if str(consigne or "").strip():
@@ -816,13 +827,21 @@ def messages_style(projet, consigne: str = "") -> list[dict]:
             "- Quand plusieurs voix chantent, nomme chacune avec son type, "
             "sa façon et son timbre, pour que Suno les sépare.\n"
         )
-    regle_relation = (
-        "- À partir des voix déclarées et des répliques, nomme leur relation "
-        "en un ou deux tags anglais : ensemble, contraste, questions-réponses ou alternance. "
-        "Ce n'est pas un genre.\n"
-        if relation
-        else ""
-    )
+    if deroule:
+        regle_relation = (
+            "- Reprends le déroulé des voix tel quel : "
+            "ce sont les tags de qui chante dans chaque partie. "
+            "Chaque partie garde le mode réglé. "
+            "Ce n'est pas un genre.\n"
+        )
+    elif relation:
+        regle_relation = (
+            "- À partir des voix déclarées et des répliques, nomme leur relation "
+            "en un ou deux tags anglais : ensemble, contraste, questions-réponses ou alternance. "
+            "Ce n'est pas un genre.\n"
+        )
+    else:
+        regle_relation = ""
     regle_tempo = (
         "- Respecte précisément le tempo demandé par l'utilisateur "
         "(BPM ou fourchette de BPM).\n"
@@ -862,6 +881,10 @@ def messages_style(projet, consigne: str = "") -> list[dict]:
         formules_voix = ""
     if formule_langues:
         formules_voix += f"« {formule_langues} », "
+    if deroule:
+        if "call-and-response" in deroule:
+            formules_voix += "« call-and-response », "
+        formules_voix += f"« {deroule} », "
 
     bas, haut = cible_caracteres_style()
     systeme = (
@@ -929,8 +952,13 @@ def messages_style(projet, consigne: str = "") -> list[dict]:
         "Si la place manque, retire d'abord l'époque et le groove. "
         "Garde le genre, le mood, la voix, les instruments, le tempo "
         "et au moins un tag de production.\n"
-        "- Ne mentionne aucune structure de chanson (couplets, refrain, etc.).\n"
-        "- Réponse : une seule ligne. Le premier caractère est une lettre. "
+        + (
+            "- Le déroulé des voix est le seul rappel de structure. "
+            "Recopie-le tel quel.\n"
+            if deroule
+            else "- Ne mentionne aucune structure de chanson (couplets, refrain, etc.).\n"
+        )
+        + "- Réponse : une seule ligne. Le premier caractère est une lettre. "
         "Pas de guillemets, pas de titre, pas de liste numérotée, pas de Markdown. "
         "Uniquement le prompt de style."
     )

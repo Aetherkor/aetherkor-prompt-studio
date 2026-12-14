@@ -343,19 +343,141 @@ def test_les_reglages_sont_transmis_a_l_ia():
     assert "La façon de chanter rejoint la balise de voix" in systeme
 
 
+_MARQUE_BRUITAGES = "textures que Suno sait jouer"
+
+
+def _principe_bruitages(texte: str) -> None:
+    assert _MARQUE_BRUITAGES in texte
+    assert "rythmes" in texte
+    assert "tag de section" in texte
+    assert "balise de ce qu'on entend" in texte
+    assert "tous les genres" in texte
+    assert "percussions métalliques" not in texte
+    assert "note qui glisse" not in texte
+    assert "sifflet" not in texte
+
+
 def test_le_principe_des_bruitages_est_dans_les_consignes():
     from suno_prompt.core.prompts import messages_retouche_paroles, messages_style
 
     paroles = messages_paroles(projet_valide())[0]["content"]
     style = messages_style(projet_valide())[0]["content"]
     for texte in (paroles, style):
-        assert "percussions métalliques" in texte
-        assert "note qui glisse" in texte
-        assert "tous les genres" in texte
+        _principe_bruitages(texte)
     retouche = messages_retouche_paroles(
         projet_valide(),
         "[Verse]\nbonjour",
         ["Verse"],
         "plus doux",
     )[0]["content"]
+    assert _MARQUE_BRUITAGES not in retouche
     assert "percussions métalliques" not in retouche
+
+
+def test_le_principe_des_bruitages_couvre_les_sections_instrumentales():
+    instrumental = messages_structure_instrumentale(
+        projet_valide(instrumental=True, structure=[Section(nom="Intro", paroles="instrumental")])
+    )[0]["content"]
+    _principe_bruitages(instrumental)
+    paroles = messages_paroles(
+        projet_valide(structure=[Section(nom="Intro", paroles="instrumental")])
+    )[0]["content"]
+    _principe_bruitages(paroles)
+
+
+def _balise_lui() -> str:
+    return "[Lui, Male Vocal, Sung, Warm tenor]"
+
+
+def _texte_section(nom: str, lignes: int, repliques, citees) -> str:
+    from suno_prompt.core.texte import mettre_en_forme_paroles
+
+    lui, elle = _duo()
+    projet = projet_valide(
+        voix=[lui, elle],
+        structure=[Section(nom=nom, voix_citees=citees, repliques=repliques)],
+    )
+    corps = "\n".join(f"ligne {numero}" for numero in range(1, lignes + 1))
+    return mettre_en_forme_paroles(
+        f"[{nom}]\n{_balise_lui()}\n{corps}",
+        projet,
+    )
+
+
+def _nombre_balise_voix(texte: str) -> tuple[int, str]:
+    lignes = texte.splitlines()
+    balise = lignes[1]
+    return sum(ligne == balise for ligne in lignes), balise
+
+
+def test_le_style_dun_duo_decrit_le_deroule_reel():
+    from suno_prompt.core.prompts import messages_style
+
+    lui, elle = _duo()
+    projet = projet_valide(
+        voix=[lui, elle],
+        structure=[
+            Section(nom="Verse", voix_citees=["lui"], repliques="une voix"),
+            Section(nom="Verse 2", voix_citees=["elle"], repliques="une voix"),
+            Section(nom="Verse 3", voix_citees=["lui"], repliques="une voix"),
+            Section(
+                nom="Pre-chorus",
+                voix_citees=["lui", "elle"],
+                repliques={"mode": "alterner", "lignes": 1},
+            ),
+            Section(
+                nom="Chorus",
+                voix_citees=["lui", "elle"],
+                repliques="ensemble",
+            ),
+        ],
+    )
+    messages = messages_style(projet)
+    tout = messages[0]["content"] + "\n" + messages[1]["content"]
+    assert (
+        "Déroulé des voix : solo verses, call-and-response pre-chorus, duet chorus."
+        in messages[1]["content"]
+    )
+    assert "call-and-response verses" not in tout.casefold()
+    assert "en un ou deux tags" not in messages[0]["content"]
+    assert "Ne mentionne aucune structure" not in messages[0]["content"]
+    assert "Ce n'est pas un genre." in messages[0]["content"]
+    assert "Verse : une voix" in messages[1]["content"]
+    assert "Pre-chorus : à chaque ligne" in messages[1]["content"]
+    assert "Chorus : ensemble" in messages[1]["content"]
+
+
+def test_la_balise_de_voix_se_repete_dans_un_long_couplet_solo():
+    long = _texte_section("Verse", 8, "une voix", ["lui"])
+    lignes = long.splitlines()
+    nombre, balise = _nombre_balise_voix(long)
+    assert nombre == 2
+    assert lignes[1] == balise
+    vide = lignes.index("")
+    assert lignes[vide + 1] == balise
+    assert lignes[vide + 2] == "ligne 5"
+    assert "ligne 4" in lignes
+    assert lignes[lignes.index("ligne 4") + 1] == ""
+
+    court = _texte_section("Verse", 4, "une voix", ["lui"])
+    assert _nombre_balise_voix(court)[0] == 1
+    assert "" not in court.splitlines()
+
+
+def test_un_couplet_de_cinq_ou_six_lignes_ne_repete_pas_la_balise():
+    for nombre in (5, 6):
+        texte = _texte_section("Verse", nombre, "une voix", ["lui"])
+        assert _nombre_balise_voix(texte)[0] == 1
+        assert "" not in texte.splitlines()
+
+
+def test_une_alternance_ne_recoit_pas_de_balise_repetee():
+    alternance = _texte_section(
+        "Pre-chorus",
+        8,
+        {"mode": "alterner", "lignes": 1},
+        ["lui", "elle"],
+    )
+    assert _nombre_balise_voix(alternance)[0] == 1
+    ensemble = _texte_section("Chorus", 8, "ensemble", ["lui", "elle"])
+    assert _nombre_balise_voix(ensemble)[0] == 1
