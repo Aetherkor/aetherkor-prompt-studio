@@ -97,6 +97,13 @@ PRINCIPE_STYLE_COURT = (
     "tempo, tonalité, un ou deux tags de production. Chaque tag correspond à quelque chose "
     "d'audible. Le mood vient du thème, l'histoire reste dans les paroles."
 )
+PRINCIPES_STYLE = (
+    "- Un son signature : un élément sonore marquant, propre à ce morceau, "
+    "le rend reconnaissable. Il s'accorde avec le genre, le thème et les choix "
+    "de l'utilisateur.\n"
+    "- La cohérence : les tags vont ensemble et restent d'accord entre eux. "
+    "Les plus importants pour ce morceau viennent en premier.\n"
+)
 PRINCIPE_SECTION_INSTRUMENTALE = (
     "Une section instrumentale est décrite par une seule balise de ce qu'on entend. "
     "Le nombre de lignes ne concerne que les sections chantées."
@@ -892,6 +899,7 @@ def messages_style(projet, consigne: str = "") -> list[dict]:
         "prompts pour Suno. Rédige un prompt de style court et concret "
         "pour le champ « Style of Music » de Suno.\n"
         f"{PRINCIPE_STYLE_COURT}\n"
+        f"{PRINCIPES_STYLE}"
         "Règles à respecter :\n"
         "- Rédige en anglais, sous forme d'une liste courte de tags "
         "séparés par des virgules (pas de phrases complètes, pas de "
@@ -972,12 +980,14 @@ def messages_compression_style(texte: str) -> list[dict]:
     systeme = (
         "Tu compresses un prompt de style Suno déjà écrit. Tu n'inventes aucun tag.\n"
         f"{PRINCIPE_STYLE_COURT}\n"
+        f"{PRINCIPES_STYLE}"
         f"Le résultat doit faire au plus {limite} caractères, et viser "
         f"environ {bas} à {haut} caractères.\n"
-        "Conserve l'ordre des 12 dimensions. "
+        "Garde d'abord les tags les plus importants déjà écrits. "
+        "Garde le son signature s'il est déjà là. "
+        "Garde le déroulé des voix s'il est déjà là. "
         "Si tu dois retirer des tags, retire d'abord l'époque et le groove. "
-        "Garde en priorité la fin (design sonore, effets, production, mix, texture), "
-        "ainsi que « instrumental, no vocals », « wordless vocals », "
+        "Garde aussi « instrumental, no vocals », « wordless vocals », "
         "le BPM, la tonalité et, s'il est déjà là, le tag de langues des paroles "
         "(« French and English lyrics » ou une autre formule « … lyrics ») : "
         "il compte dans la limite.\n"
