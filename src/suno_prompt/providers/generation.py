@@ -17,8 +17,11 @@ from ..core.catalogues import (
 )
 from ..core.langues import (
     a_besoin_de_traduction,
+    a_traduction_mixte,
     formule_langues_style,
     indices_deja_en_francais,
+    preparer_traduction_mixte,
+    recoller_traduction_mixte,
 )
 from ..core.cout import arrondir_cout, calculer_cout, sommer_usages
 from ..core.modeles import Projet, ResultatGeneration, Section
@@ -596,9 +599,16 @@ def _produire_traduction(
 ) -> _Morceau:
     originaux = decouper_sections(paroles)
     indices = indices_deja_en_francais(projet, paroles) if projet is not None else set()
+    plan_mixte = None
+    avertissement_voix = ""
     if originaux and indices and len(indices) == len(originaux):
         return _Morceau(texte=paroles)
-    if originaux and indices:
+    if projet is not None and a_traduction_mixte(projet):
+        source_mixte, plan_mixte, avertissement_voix = preparer_traduction_mixte(projet, paroles)
+        source = source_mixte
+        if not (source or "").strip():
+            return _Morceau(texte=paroles, avertissement=avertissement_voix or None)
+    elif originaux and indices:
         source = _texte_blocs(
             [bloc for index, bloc in enumerate(originaux) if index not in indices]
         )
@@ -645,8 +655,16 @@ def _produire_traduction(
         )
         if etapes_locales and avertissement is None:
             avertissement = "La traduction semble coupée (plafond de tokens atteint)."
-    if indices:
+    if plan_mixte is not None:
+        texte = recoller_traduction_mixte(plan_mixte, texte)
+    elif indices:
         texte = _recoller_francais(originaux, texte, indices)
+    if avertissement_voix:
+        avertissement = (
+            f"{avertissement} {avertissement_voix}".strip()
+            if avertissement
+            else avertissement_voix
+        )
     return _Morceau(
         texte=texte,
         usage=(

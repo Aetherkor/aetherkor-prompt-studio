@@ -11,7 +11,6 @@ from .catalogues import (
     auto,
     instruments,
     langue_connue,
-    liste_langues,
     longueurs,
     musique,
     styles,
@@ -19,7 +18,12 @@ from .catalogues import (
     tonalite_autre,
     voix_types,
 )
-from .langues import langue_de_morceau
+from .langues import (
+    langues_hors_liste,
+    lire_langue_morceau,
+    mention_hors_liste,
+    mode_langue_section,
+)
 from .modeles import NIVEAUX_AUDACE, Projet, Section, niveau_audace
 from .parametres_ia import (
     _est_placeholder,
@@ -319,6 +323,10 @@ def decrire_structure_retouche(actuelle, proposee, projet=None) -> str:
     gardees = noms_citations_gardees(actuels, prochains)
     if gardees:
         texte += "\nCitations gardées : " + ", ".join(gardees)
+    fusionnees = sections_fusionnees(actuels, prochains, projet=projet)
+    langues = _precisions_langues(actuels, fusionnees, prochains)
+    if langues:
+        texte += "\n" + " ; ".join(langues)
     return texte
 
 
@@ -365,10 +373,15 @@ def valider_proposition(data, theme_utilisateur: str = "") -> dict | None:
     if "voix_timbres" in data:
         alignes, _hors = _aligner(propre.get("voix_timbres") or [], aplatir(timbres()))
         propre["voix_timbres"] = alignes
+    hors_langue: list[str] = []
     if "langue" in data:
-        langue = langue_de_morceau(data.get("langue"))
-        if langue:
+        langue, hors_langue, ecartee = lire_langue_morceau(data.get("langue"))
+        if ecartee:
+            propre["langue_ecartee"] = ecartee
+        elif langue:
             propre["langue"] = langue
+    elif data.get("langue_ecartee"):
+        propre["langue_ecartee"] = str(data.get("langue_ecartee"))
     if "longueur" in data:
         longueur = _connue(data.get("longueur"), list(longueurs()))
         if longueur:
@@ -388,6 +401,10 @@ def valider_proposition(data, theme_utilisateur: str = "") -> dict | None:
         if niveau in NIVEAUX_AUDACE:
             propre["audace"] = niveau
     poser_signaux_hors_catalogue(propre)
+    if hors_langue:
+        hors = dict(propre.get("hors_catalogue") or {})
+        hors["langue"] = hors_langue
+        propre["hors_catalogue"] = hors
     if not any(cle != "hors_catalogue" for cle in propre):
         return None
     return propre
@@ -415,6 +432,16 @@ def comparer(projet, proposition) -> list[Changement]:
         changement = _changement(projet, champ, propre[champ], hors.get(champ) or [])
         if changement is not None:
             changements.append(changement)
+    if propre.get("langue_ecartee"):
+        changements.append(
+            Changement(
+                "langue_ecartee",
+                projet.langue,
+                projet.langue,
+                str(propre.get("langue_ecartee")),
+                coche=False,
+            )
+        )
     if not _instrumental_vise(projet, propre):
         if propre.get("personnages"):
             changements.extend(lignes_personnages(projet, propre["personnages"]))
@@ -817,7 +844,10 @@ def _changement(projet, champ: str, nouveau, hors: list[str]):
     if champ == "signature_rythmique":
         return _si_reglage(champ, "Signature", projet.signature_rythmique, nouveau, hors)
     if champ == "langue":
-        return _si_texte(champ, "Langue", projet.langue, nouveau)
+        changement = _si_texte(champ, "Langue", projet.langue, nouveau)
+        if changement is not None and hors:
+            changement.libelle += mention_hors_liste(hors)
+        return changement
     if champ == "longueur":
         return _si_texte(champ, "Longueur", projet.longueur, nouveau)
     if champ == "exclude":
@@ -958,12 +988,15 @@ def _si_structure(projet, ancienne, nouvelle, hors: list[str] | None = None):
     )
     gauche = [section.vers_dict() for section in (ancienne or [])]
     droite = [section.vers_dict() for section in fusionnees]
-    if gauche == droite:
+    langues = _precisions_langues(ancienne, fusionnees, nouvelle)
+    if gauche == droite and not any("non appliquée" in item for item in langues):
         return None
     libelle = _libelle_structure(gauche, droite)
     precisions = _precisions_lignes(droite)
     if precisions:
         libelle += " (" + precisions + ")"
+    if langues:
+        libelle += " — " + " ; ".join(langues)
     paires = apparier(ancienne, nouvelle)
     pris = set(paires.values())
     retraits = []
@@ -981,6 +1014,36 @@ def _si_structure(projet, ancienne, nouvelle, hors: list[str] | None = None):
     if hors:
         libelle += formater_mention_hors(hors)
     return Changement("structure", gauche, droite, libelle)
+
+
+def _nom_langue_affiche(langue: str) -> str:
+    texte = str(langue or "").strip()
+    return texte or "langue principale"
+
+
+def _precisions_langues(ancienne, fusionnees, proposees) -> list[str]:
+    paires = apparier(ancienne, proposees)
+    morceaux: list[str] = []
+    hors: list[str] = []
+    for index, section in enumerate(fusionnees):
+        actuel = ancienne[paires[index]] if index in paires else None
+        avant = str(getattr(actuel, "langue", "") or "").strip() if actuel is not None else ""
+        apres = str(getattr(section, "langue", "") or "").strip()
+        nom = getattr(section, "nom", "") or "?"
+        if avant != apres:
+            morceaux.append(
+                f"langue {nom} : {_nom_langue_affiche(avant)} → {_nom_langue_affiche(apres)}"
+            )
+        if apres:
+            for hors_nom in langues_hors_liste(apres):
+                if hors_nom not in hors:
+                    hors.append(hors_nom)
+        item = proposees[index] if index < len(proposees or []) else None
+        if mode_langue_section(item) == "inutilisable":
+            morceaux.append(f"langue {nom} non appliquée")
+    if hors:
+        morceaux.append(mention_hors_liste(hors).strip())
+    return [morceau for morceau in morceaux if morceau]
 
 
 def _precisions_lignes(droite: list) -> str:

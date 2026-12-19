@@ -16,7 +16,7 @@ from .catalogues import (
     tonalite_autre,
     voix_types,
 )
-from .langues import langue_de_section
+from .langues import langue_section_enregistree
 from .modeles import Projet, Section
 from .sortie import _effacer_terme, _phrase_plise, retirer_segments_exclus
 from .texte import blocs_cites
@@ -799,7 +799,19 @@ def _assainir_section(
     if section.paroles == "instrumental":
         section.lignes = 0
         section.rimes = ""
-    section.langue = langue_de_section(section.langue)
+    if isinstance(item, dict) and item.get("langue_mode") in {
+        "garder",
+        "principale",
+        "poser",
+        "inutilisable",
+    }:
+        if item.get("langue_mode") == "poser":
+            section.langue = langue_section_enregistree(item.get("langue"))
+        else:
+            section.langue = ""
+    else:
+        source = item.get("langue") if isinstance(item, dict) and "langue" in item else ""
+        section.langue = langue_section_enregistree(source)
     return section
 
 

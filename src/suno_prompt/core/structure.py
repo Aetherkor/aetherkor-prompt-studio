@@ -1045,6 +1045,9 @@ def decrire_personnages(projet) -> str:
             notes.append(qui)
         if personne.facon:
             notes.append(", ".join(personne.facon))
+        langue = " ".join(str(getattr(personne, "langue", "") or "").split())
+        if langue:
+            notes.append(f"langue {langue}")
         mots.append(f"{mot} ({'; '.join(notes)})" if notes else mot)
     texte = "personnages : " + ", ".join(mots)
     precisions = []

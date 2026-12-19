@@ -55,6 +55,7 @@ class VoixNommee:
     techniques: list[str] = field(default_factory=list)
     effets: list[str] = field(default_factory=list)
     effectif: str = ""
+    langue: str = ""  # vide = la voix suit la langue de la section
 
     @classmethod
     def depuis(cls, brut) -> VoixNommee:
@@ -85,6 +86,7 @@ class VoixNommee:
             techniques=liste("techniques"),
             effets=liste("effets"),
             effectif=texte("effectif"),
+            langue=texte("langue"),
         )
 
     def vers_dict(self) -> dict:
@@ -99,6 +101,7 @@ class VoixNommee:
             "techniques": list(self.techniques),
             "effets": list(self.effets),
             "effectif": self.effectif,
+            "langue": self.langue,
         }
 
 
@@ -183,6 +186,7 @@ _CLES_PROPOSITION = frozenset({
     "repliques_indique",
     "citations_non_reliees",
     "personnages",
+    "langue_mode",
 })
 
 

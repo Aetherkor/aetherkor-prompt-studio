@@ -19,6 +19,8 @@ def erreurs_saisie(projet: Projet) -> list[str]:
         erreurs.append("Sélectionnez au moins un style musical.")
     if projet.langue_personnalisee and not (projet.langue or "").strip():
         erreurs.append("Renseignez la langue personnalisée des paroles.")
+    elif not (projet.langue or "").strip():
+        erreurs.append("Cochez au moins une langue des paroles.")
     return erreurs
 
 

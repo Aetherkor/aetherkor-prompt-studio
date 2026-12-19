@@ -21,6 +21,10 @@ from .langues import (
     consigne_paroles,
     description_langue_utilisateur,
     formule_langues_style,
+    langue_de_morceau,
+    langues_du_morceau,
+    parties_langues,
+    texte_langues,
 )
 from .modeles import niveau_audace
 from .sortie import exclusions_du_projet, synonymes_a_citer
@@ -276,7 +280,7 @@ RAPPEL_IMAGES_TITRE = (
 PRINCIPE_TITRE_DES_PAROLES = (
     "- Le titre vient de la phrase du refrain ou de l'image la plus forte du texte. "
     "Il peut reprendre ces mots tels quels ou les condenser. "
-    "Il reste dans la langue du titre.\n"
+    "Il reste dans la ou les langues retenues pour le titre.\n"
 )
 
 
@@ -724,6 +728,7 @@ def messages_traduction(paroles: str) -> list[dict]:
         + "- Garde le même nombre de lignes chantées dans chaque section.\n"
         "- Si la source commence par [, la traduction commence par [.\n"
         "- Langage naturel, chantable, fidèle au sens et aux images.\n"
+        "- Laisse tels quels les passages déjà en français.\n"
         "- Pas de titre, pas de « Traduction : », pas de note, pas de Markdown. "
         "Écris uniquement la traduction."
     )
@@ -1002,15 +1007,30 @@ def messages_compression_style(texte: str) -> list[dict]:
     return _couple(systeme, texte)
 
 
+def _consigne_langue_titre(langue: str) -> str:
+    noms = parties_langues(langue)
+    if len(noms) <= 1:
+        connue = noms[0] if noms else (langue_de_morceau(langue) or str(langue or "Français"))
+        return f"- Écris le titre uniquement en {connue}.\n"
+    melange = texte_langues(noms)
+    choix = "ou les deux" if len(noms) == 2 else "ou plusieurs"
+    return (
+        f"- Le morceau mêle {melange}. "
+        f"Le titre suit ce mélange : une seule de ces langues, {choix}, "
+        "selon ce qui sert le mieux cette chanson.\n"
+    )
+
+
 def messages_titre(projet, consigne: str = "", paroles: str = "") -> list[dict]:
-    langue = projet.langue or "Français"
+    noms = langues_du_morceau(projet)
+    langue = texte_langues(noms) or (projet.langue or "Français")
     exclude = exclusions_du_projet(projet)
     texte = str(paroles or "").strip()
     if not texte or getattr(projet, "instrumental", False) or morceau_sans_mots(projet):
         texte = ""
     systeme = (
         "Tu écris un seul titre de chanson, court et accrocheur.\n"
-        f"- Écris le titre uniquement en {langue}.\n"
+        + _consigne_langue_titre(langue)
         + RAPPEL_IMAGES_TITRE
         + (PRINCIPE_TITRE_DES_PAROLES if texte else "")
         + "- 2 à 6 mots, une seule ligne, sans point final.\n"
@@ -1470,7 +1490,10 @@ def _systeme_assistant(
         "que tu veux régler. « voix_sans_paroles » est vrai quand la voix chante des "
         "sons et pas des mots ; ce n'est pas l'instrumental, qui n'a aucune voix. "
         "« personnages » décrit les voix nommées : nom, balise, qui, facon, timbres, "
-        "techniques, effets. "
+        "techniques, effets, langue. "
+        "« langue » d'une voix est une seule langue, facultative. "
+        "Une langue de voix absente ou vide laisse la langue déjà choisie. "
+        "Pour ramener une voix à la langue de la section, écris « Langue de la section ». "
         "Le nom est libre. "
         f"{PRINCIPE_NATURE_QUI} "
         "facon, timbres, techniques et effets viennent d'abord des choix conseillés. "
@@ -1500,8 +1523,10 @@ def _systeme_assistant(
         "interpretation, langue. La structure suit la forme que demande l'idée de l'utilisateur. "
         "Les noms de sections sont écrits en anglais, d'abord un nom de la liste. "
         "Une autre valeur courte et précise est gardée et signalée. "
-        "« langue » d'une section est vide, ou une seule langue de la liste : "
-        "vide signifie la langue principale du morceau.\n"
+        "« langue » d'une section est une langue, ou plusieurs langues de la liste reliées par « et ». "
+        "Une langue de section absente ou vide laisse la langue déjà choisie. "
+        "Pour ramener une section à la langue du morceau, écris « Langue principale ». "
+        "Si l'utilisateur demande une langue absente de la liste, écris ce nom tel quel.\n"
         f"{PRINCIPES_ARRANGEUR}"
         f"- intensite : {', '.join(catalogue['intensites'])}. "
         f"vocal : {', '.join(catalogue['vocal_styles'])}. "

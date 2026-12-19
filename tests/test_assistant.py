@@ -100,7 +100,7 @@ def test_lire_champ_inconnu_et_valeur_hors_limites():
     assert "couleur" not in lu.proposition
     assert "tempo_bpm" not in lu.proposition
     assert "audace" not in lu.proposition
-    assert "langue" not in lu.proposition
+    assert lu.proposition["langue"] == "Klingon"
     assert "inconnu" not in lu.proposition
     assert len(lu.proposition["exclude"]) == 200
     assert "\n" not in lu.proposition["exclude"]

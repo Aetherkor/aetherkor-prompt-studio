@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass, field
 
 from .catalogues import effets, techniques, voix_types
+from .langues import langue_section_enregistree, lire_langue_voix, mode_langue_section, texte_langues
 from .modeles import Section, VoixNommee
 from .structure import aligner_lignes_liste, libelle_alternance
 from .texte import cle_section
@@ -164,13 +165,25 @@ def assainir_repliques(valeur) -> tuple[object, bool]:
 def annoter_section(item, section: dict) -> dict:
     """Ajoute les drapeaux de proposition. Ils ne vivent que dans ce dictionnaire."""
     resultat = dict(section)
-    for cle in ("cite", "personnages", "cite_indique", "repliques_indique", "citations_non_reliees"):
+    for cle in (
+        "cite",
+        "personnages",
+        "cite_indique",
+        "repliques_indique",
+        "citations_non_reliees",
+        "langue_mode",
+    ):
         resultat.pop(cle, None)
     if isinstance(item, dict) and "cite_indique" in item and "repliques_indique" in item:
         resultat["cite_indique"] = bool(item.get("cite_indique"))
         resultat["repliques_indique"] = bool(item.get("repliques_indique"))
         brut = item.get("citations_non_reliees") or []
         resultat["citations_non_reliees"] = _noms(brut) if isinstance(brut, list) else []
+        resultat["langue_mode"] = mode_langue_section(item)
+        if resultat["langue_mode"] == "poser":
+            resultat["langue"] = langue_section_enregistree(item.get("langue"))
+        elif resultat["langue_mode"] in {"principale", "garder", "inutilisable"}:
+            resultat["langue"] = ""
         return resultat
     if isinstance(item, dict) and "cite" in item:
         cites = _noms(item.get("cite"))
@@ -190,6 +203,12 @@ def annoter_section(item, section: dict) -> dict:
     resultat["repliques"] = repliques
     resultat["repliques_indique"] = repliques_indique
     resultat["citations_non_reliees"] = []
+    resultat["langue_mode"] = mode_langue_section(item)
+    if resultat["langue_mode"] == "poser":
+        source = item.get("langue") if isinstance(item, dict) else getattr(item, "langue", "")
+        resultat["langue"] = langue_section_enregistree(source)
+    else:
+        resultat["langue"] = ""
     return resultat
 
 
@@ -233,6 +252,31 @@ def assainir_personnages(valeur) -> list[dict]:
             "techniques": techniques_liste,
             "effets": effets_liste,
         }
+        if item.get("langue_mode") in {"garder", "section", "poser", "inutilisable"}:
+            mode = str(item.get("langue_mode"))
+            carte["langue_mode"] = mode
+            if mode == "poser":
+                carte["langue"] = _propre(item.get("langue"))
+                ecartees = item.get("langues_ecartees") or []
+                if isinstance(ecartees, list):
+                    propres = [_propre(nom) for nom in ecartees if _propre(nom)]
+                    if propres:
+                        carte["langues_ecartees"] = propres
+            elif mode == "section":
+                carte["langue"] = ""
+            elif mode == "inutilisable" or item.get("langue_inutilisable"):
+                carte["langue_inutilisable"] = True
+        elif "langue" in item:
+            mode, langue, ecartees = lire_langue_voix(item.get("langue"))
+            carte["langue_mode"] = mode
+            if mode == "poser":
+                carte["langue"] = langue
+                if ecartees:
+                    carte["langues_ecartees"] = ecartees
+            elif mode == "section":
+                carte["langue"] = ""
+            elif mode == "inutilisable":
+                carte["langue_inutilisable"] = True
         if _pli(item.get("effectif")) == "plusieurs":
             carte["effectif"] = "plusieurs"
         if not any(
@@ -245,6 +289,8 @@ def assainir_personnages(valeur) -> list[dict]:
                 techniques_liste,
                 effets_liste,
                 carte.get("effectif"),
+                carte.get("langue"),
+                carte.get("langue_mode") in {"poser", "section", "inutilisable"},
             )
         ):
             continue
@@ -302,6 +348,20 @@ def _section_copiee(item) -> Section:
     return Section.depuis(item)
 
 
+def _langue_fusionnee(item, actuel) -> str:
+    """Vide ou absente : la langue déjà choisie reste. « Langue principale » l'efface."""
+    mode = mode_langue_section(item)
+    if mode == "principale":
+        return ""
+    if mode == "poser":
+        if isinstance(item, dict):
+            return langue_section_enregistree(item.get("langue"))
+        return langue_section_enregistree(getattr(item, "langue", ""))
+    if actuel is None:
+        return ""
+    return str(getattr(actuel, "langue", "") or "")
+
+
 def _citees_valides(item, projet) -> list[str]:
     if projet is None:
         return []
@@ -353,6 +413,7 @@ def sections_fusionnees(
                 section.repliques = "une voix"
             else:
                 section.repliques = _repliques_valides("une voix", item, projet)
+            section.langue = _langue_fusionnee(item, None)
             resultat.append(section)
             continue
         if conserver_citations or not _flag(item, "cite_indique"):
@@ -364,6 +425,7 @@ def sections_fusionnees(
             section.repliques = copy.deepcopy(actuel.repliques)
         else:
             section.repliques = _repliques_valides(actuel.repliques, item, projet)
+        section.langue = _langue_fusionnee(item, actuel)
         resultat.append(section)
     return resultat
 
@@ -488,6 +550,7 @@ def ajouter_une(projet, carte: dict) -> VoixNommee | None:
         techniques=list(carte.get("techniques") or []),
         effets=list(carte.get("effets") or []),
         effectif="plusieurs" if carte.get("effectif") == "plusieurs" else "",
+        langue=texte_langues(carte.get("langue") or "") if carte.get("langue_mode") == "poser" else "",
     )
     projet.voix.append(voix)
     projet.ensemble = ajuster_ensemble(projet.ensemble, projet.voix)
@@ -579,6 +642,13 @@ def _details_carte(carte: dict) -> str:
         morceaux.append(", ".join(carte["techniques"]))
     if carte.get("effets"):
         morceaux.append(", ".join(carte["effets"]))
+    if carte.get("langue_mode") == "poser" and carte.get("langue"):
+        morceaux.append(f"langue {carte['langue']}")
+    elif carte.get("langue_mode") == "section":
+        morceaux.append("langue de la section")
+    ecartees = list(carte.get("langues_ecartees") or [])
+    if ecartees:
+        morceaux.append(", ".join(f"{nom} non appliquée" for nom in ecartees))
     return ", ".join(morceaux)
 
 
@@ -738,9 +808,40 @@ def _ligne_modification(voix: VoixNommee, carte: dict):
         nouveau["effets"] = list(carte["effets"])
         ancien.append(", ".join(voix.effets) if voix.effets else "vide")
         apres.append(", ".join(nouveau["effets"]))
-    if len(nouveau) == 1:
+    mode = carte.get("langue_mode")
+    ecartees = list(carte.get("langues_ecartees") or [])
+    if mode == "poser":
+        langue = texte_langues(carte.get("langue") or "")
+        actuelle = texte_langues(getattr(voix, "langue", "") or "")
+        if langue and langue.casefold() != actuelle.casefold():
+            nouveau["langue"] = langue
+            ancien.append(f"langue {actuelle}" if actuelle else "langue de la section")
+            apres.append(f"langue {langue}")
+        elif langue and ecartees:
+            nouveau["langue"] = langue
+    elif mode == "section" and str(getattr(voix, "langue", "") or "").strip():
+        nouveau["langue"] = ""
+        ancien.append(f"langue {texte_langues(voix.langue) or voix.langue}")
+        apres.append("langue de la section")
+    if carte.get("langue_inutilisable") and len(nouveau) == 1 and not ecartees:
+        return Changement(
+            "voix_modifiee",
+            voix.vers_dict(),
+            {"cle": voix.cle},
+            f"{libelle_voix(voix)} : langue non appliquée",
+        )
+    if len(nouveau) == 1 and not (ecartees and mode == "poser"):
         return None
+    if not ancien and ecartees and mode == "poser":
+        texte = (
+            f"{libelle_voix(voix)} : langue {texte_langues(carte.get('langue') or '')} ("
+            + ", ".join(f"{nom} non appliquée" for nom in ecartees)
+            + ")"
+        )
+        return Changement("voix_modifiee", voix.vers_dict(), nouveau, texte)
     texte = f"{libelle_voix(voix)} : {', '.join(ancien)} → {', '.join(apres)}"
+    if ecartees:
+        texte += " (" + ", ".join(f"{nom} non appliquée" for nom in ecartees) + ")"
     hors = _hors_carte(
         {
             cle: nouveau.get(cle, carte.get(cle))
@@ -1078,6 +1179,8 @@ def appliquer_voix_modifiee(projet, nouveau: dict) -> None:
             voix.techniques = list(nouveau["techniques"])
         if nouveau.get("effets"):
             voix.effets = list(nouveau["effets"])
+        if "langue" in nouveau:
+            voix.langue = texte_langues(nouveau.get("langue") or "")
         break
     for valeur in nouveau.get("hors") or []:
         texte = _propre(valeur)

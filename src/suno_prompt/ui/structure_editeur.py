@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
+    QCheckBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
@@ -21,8 +22,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..core.catalogues import structure_catalogue, voix_types
-from ..core.langues import langue_de_section
+from ..core.catalogues import langue_autre, langues, structure_catalogue, voix_types
+from ..core.langues import (
+    LANGUE_PRINCIPALE,
+    est_langue_principale,
+    langue_section_enregistree,
+    parties_langues,
+    texte_langues,
+)
 from ..core.modeles import Projet, Section, VoixNommee
 from ..core.structure import (
     aligner_lignes_liste,
@@ -49,6 +56,7 @@ from .controles import (
     remplir_combo,
 )
 from .libelles import libelle_reglage, libelle_section, valeur_section
+from .selecteur import SelecteurCategories
 
 
 def _est_alterner(repliques) -> bool:
@@ -320,8 +328,20 @@ class EditeurStructure(QWidget):
         self.voix_libre.setPlaceholderText("Voix libre, si besoin")
         self.interpretation = QLineEdit()
         self.interpretation.setPlaceholderText("Optionnel")
-        self.langue = QLineEdit()
-        self.langue.setPlaceholderText("Vide = langue principale")
+        self._bloc_langue = QWidget()
+        bloc_langue = QVBoxLayout(self._bloc_langue)
+        bloc_langue.setContentsMargins(0, 0, 0, 0)
+        bloc_langue.setSpacing(4)
+        self.langue_principale = QCheckBox(LANGUE_PRINCIPALE)
+        self.langue_principale.setChecked(True)
+        self.langues_section = SelecteurCategories(
+            langues(),
+            langue_autre(),
+            etirer=False,
+        )
+        self.langue_libre = self.langues_section.libre
+        bloc_langue.addWidget(self.langue_principale)
+        bloc_langue.addWidget(self.langues_section)
         self.nom.currentTextChanged.connect(self._ecrire_details)
         self.lignes.valueChanged.connect(self._ecrire_details)
         self.rimes.textChanged.connect(self._ecrire_details)
@@ -331,7 +351,8 @@ class EditeurStructure(QWidget):
         self.paroles.currentTextChanged.connect(self._ecrire_details)
         self.voix_libre.textChanged.connect(self._ecrire_details)
         self.interpretation.textChanged.connect(self._ecrire_details)
-        self.langue.textChanged.connect(self._ecrire_details)
+        self.langue_principale.toggled.connect(self._sur_langue_principale)
+        self.langues_section.modifie.connect(self._sur_langues_section)
         self.voix.itemChanged.connect(lambda *_: self._ecrire_details())
 
         self.nom_perso = QLineEdit()
@@ -365,7 +386,7 @@ class EditeurStructure(QWidget):
         self._label_voix = formulaire.labelForField(self._bloc_voix)
         self._label_repliques = formulaire.labelForField(self._bloc_repliques)
         formulaire.addRow("Interprétation (anglais)", self.interpretation)
-        formulaire.addRow("Langue (vide = principale)", self.langue)
+        formulaire.addRow("Langue", self._bloc_langue)
         self._details = details
         self._details.setEnabled(False)
         self.note_contradiction = QLabel("")
@@ -634,7 +655,7 @@ class EditeurStructure(QWidget):
             self._peindre_encore()
             self.voix_libre.setText(section.voix_libre or "")
             self.interpretation.setText(section.interpretation or "")
-            self.langue.setText(section.langue or "")
+            self._montrer_langue(section.langue or "")
             self._afficher_repliques(section)
             self._note_alignement = ""
             self.note_total_lignes.clear()
@@ -686,8 +707,7 @@ class EditeurStructure(QWidget):
         )
         section.voix_libre = self.voix_libre.text().strip()
         section.interpretation = self.interpretation.text().strip()
-        saisie_langue = self.langue.text().strip()
-        section.langue = langue_de_section(saisie_langue) or saisie_langue
+        section.langue = self._langue_choisie()
         if section.vers_dict() != avant:
             self.modifie.emit()
         item = self.liste.item(self._index)
@@ -698,6 +718,42 @@ class EditeurStructure(QWidget):
                 item.setToolTip(texte)
         self._maj_contradiction()
         self._peindre_encore()
+
+    def _sur_langue_principale(self, cochee: bool) -> None:
+        if self._garde:
+            return
+        if cochee:
+            self.langues_section.vider()
+        self._ecrire_details()
+
+    def _sur_langues_section(self) -> None:
+        if self._garde:
+            return
+        if self.langues_section.valeurs():
+            self.langue_principale.blockSignals(True)
+            self.langue_principale.setChecked(False)
+            self.langue_principale.blockSignals(False)
+        elif not self.langue_principale.isChecked():
+            self.langue_principale.blockSignals(True)
+            self.langue_principale.setChecked(True)
+            self.langue_principale.blockSignals(False)
+        self._ecrire_details()
+
+    def _montrer_langue(self, valeur: str) -> None:
+        texte = str(valeur or "").strip()
+        self.langue_principale.blockSignals(True)
+        if not texte or est_langue_principale(texte):
+            self.langue_principale.setChecked(True)
+            self.langues_section.vider()
+        else:
+            self.langue_principale.setChecked(False)
+            self.langues_section.definir(parties_langues(texte) or [texte])
+        self.langue_principale.blockSignals(False)
+
+    def _langue_choisie(self) -> str:
+        if self.langue_principale.isChecked():
+            return ""
+        return langue_section_enregistree(texte_langues(self.langues_section.valeurs()))
 
     def _ecrire_repliques(self, section: Section, citees: list[str], anciennes: list[str]) -> None:
         """Laisse une liste, une alternance, ou un choix dont les cases n'ont pas bougé.

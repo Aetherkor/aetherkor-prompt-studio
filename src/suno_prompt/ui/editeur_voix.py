@@ -15,7 +15,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..core.catalogues import effets, techniques
+from ..core.catalogues import effets, langue_autre, langues, liste_langues, techniques
+from ..core.langues import lire_langue_voix, parties_langues
 from ..core.modeles import VoixNommee
 from ..core.voix import (
     categories_facon,
@@ -210,6 +211,14 @@ class CarteVoix(QFrame):
         self.libre = QLineEdit()
         self.libre.setPlaceholderText("Indication libre, en anglais")
         self.libre.setMinimumWidth(0)
+        self.langue = SelecteurCategories(
+            langues(),
+            langue_autre(),
+            etirer=False,
+            exclusif=True,
+        )
+        self.langue.libre.setPlaceholderText("Une langue")
+        self._connus_langue = set(liste_langues())
 
         entete_ligne = QHBoxLayout()
         entete_ligne.addWidget(self.titre, 1)
@@ -223,6 +232,7 @@ class CarteVoix(QFrame):
         formulaire.addRow("Timbres", self.timbres)
         formulaire.addRow("Techniques", self.techniques)
         formulaire.addRow("Effets", self.effets)
+        formulaire.addRow("Langue", self.langue)
         formulaire.addRow("Libre (anglais)", self.libre)
         disposition = QVBoxLayout(self)
         disposition.setContentsMargins(8, 8, 8, 8)
@@ -239,6 +249,9 @@ class CarteVoix(QFrame):
         self.techniques.modifie.connect(self.modifie.emit)
         self.effets.modifie.connect(self.modifie.emit)
         self.libre.textChanged.connect(self.modifie.emit)
+        self.langue.modifie.connect(self._sur_langue)
+        self.langue.arbre.itemChanged.connect(self._sur_langue_case)
+        self.langue.libre_coche.toggled.connect(self._sur_langue_autre)
         self.rafraichir_titre()
 
     def qui_texte(self) -> str:
@@ -257,6 +270,7 @@ class CarteVoix(QFrame):
             techniques=self.techniques.valeurs(),
             effets=self.effets.valeurs(),
             effectif="plusieurs" if self.groupe else "",
+            langue=self._langue_choisie(),
         )
         voix.numero_affiche = self.numero
         return voix
@@ -273,6 +287,7 @@ class CarteVoix(QFrame):
             "techniques": list(voix.techniques),
             "effets": list(voix.effets),
             "libre": voix.libre,
+            "langue": voix.langue,
             "effectif": voix.effectif,
             "libelle": self.libelle(),
             "groupe": self.groupe,
@@ -299,6 +314,8 @@ class CarteVoix(QFrame):
             self.techniques.definir(voix.techniques)
             self.effets.definir(voix.effets)
             self.libre.setText(voix.libre or "")
+            noms = parties_langues(voix.langue or "")
+            self.langue.definir(noms[:1])
             self._balise_copiee = balise_deja_posee or bool(_propre(voix.balise))
         finally:
             self._garde = False
@@ -352,6 +369,60 @@ class CarteVoix(QFrame):
             return
         self._balise_copiee = True
         self.modifie.emit()
+
+    def _cases_langue(self) -> list:
+        coches = []
+        for i in range(self.langue.arbre.topLevelItemCount()):
+            parent = self.langue.arbre.topLevelItem(i)
+            for j in range(parent.childCount()):
+                enfant = parent.child(j)
+                if enfant.checkState(0) == Qt.CheckState.Checked:
+                    coches.append(enfant)
+        return coches
+
+    def _decocher_cases_langue(self) -> None:
+        self.langue._garde = True
+        try:
+            for enfant in self._cases_langue():
+                enfant.setCheckState(0, Qt.CheckState.Unchecked)
+        finally:
+            self.langue._garde = False
+
+    def _sur_langue_case(self, item, _colonne) -> None:
+        if self._garde or item.parent() is None:
+            return
+        if item.checkState(0) == Qt.CheckState.Checked and self.langue.libre_coche.isChecked():
+            self._garde = True
+            try:
+                self.langue.libre_coche.setChecked(False)
+                self.langue.libre.clear()
+            finally:
+                self._garde = False
+
+    def _sur_langue_autre(self, cochee: bool) -> None:
+        if self._garde or not cochee:
+            return
+        if self._cases_langue():
+            self._garde = True
+            try:
+                self._decocher_cases_langue()
+            finally:
+                self._garde = False
+
+    def _sur_langue(self) -> None:
+        if self._garde:
+            return
+        self.modifie.emit()
+
+    def _langue_choisie(self) -> str:
+        coches = [enfant.text(0) for enfant in self._cases_langue()]
+        if coches:
+            mode, langue, _ecartees = lire_langue_voix(coches[0])
+            return langue if mode == "poser" else ""
+        if not self.langue.libre_coche.isChecked():
+            return ""
+        mode, langue, _ecartees = lire_langue_voix(self.langue.libre.text())
+        return langue if mode == "poser" else ""
 
 
 class EditeurVoix(QWidget):

@@ -32,6 +32,7 @@ from ..core.catalogues import (
     recherches_catalogue,
     styles,
 )
+from ..core.langues import lire_langue_morceau, parties_langues
 from ..core.cout import date_tarifs
 from ..core.estimation import estimer_generation
 from ..core.modeles import Projet, ResultatGeneration, niveau_audace
@@ -172,12 +173,12 @@ class Compositeur(QWidget):
         self.note_prefill.setWordWrap(True)
         self.note_prefill.setObjectName("discret")
 
-        self.region = ComboFixe()
-        self.region.addItems(list(langues()) + [langue_autre()])
-        self.langue = ComboFixe()
-        self.langue_libre = QLineEdit()
-        self.langue_libre.setPlaceholderText("Langue des paroles")
-        self.region.currentTextChanged.connect(lambda _t: self._remplir_langues())
+        self.langues = SelecteurCategories(
+            langues(),
+            langue_autre(),
+            etirer=False,
+        )
+        self.langues.definir(["Français"])
         self.instrumental = QCheckBox("Musique instrumentale (sans paroles, sans chant)")
         self.voix_sans_paroles = QCheckBox(
             "Voix sans paroles (la voix chante des sons, pas des mots)"
@@ -359,8 +360,6 @@ class Compositeur(QWidget):
 
         self.instrumental.toggled.connect(self._basculer_instrumental)
         self.voix_sans_paroles.toggled.connect(self._basculer_voix_sans_paroles)
-        self._remplir_langues()
-        self._poser_region_francais()
         self._construire()
         self.definir_occupe(False)
         self._maj_note_fournisseur()
@@ -377,11 +376,8 @@ class Compositeur(QWidget):
         langue = QWidget()
         langue_layout = QVBoxLayout(langue)
         langue_layout.setContentsMargins(0, 0, 0, 0)
-        langue_layout.addWidget(QLabel("Région"))
-        langue_layout.addWidget(self.region)
         langue_layout.addWidget(QLabel("Langue des paroles"))
-        langue_layout.addWidget(self.langue)
-        langue_layout.addWidget(self.langue_libre)
+        langue_layout.addWidget(self.langues)
         langue_layout.addWidget(self.instrumental)
         langue_layout.addWidget(self.voix_sans_paroles)
         ligne_longueur = QHBoxLayout()
@@ -647,14 +643,12 @@ class Compositeur(QWidget):
     def _relier_estimation(self) -> None:
         self.champ_theme.textChanged.connect(self._maj_cout_estime)
         self.exclude.textChanged.connect(self._maj_cout_estime)
-        self.langue_libre.textChanged.connect(self._maj_cout_estime)
+        self.langues.modifie.connect(self._maj_cout_estime)
         self.instrumental.toggled.connect(self._maj_cout_estime)
         self.voix_sans_paroles.toggled.connect(self._maj_cout_estime)
         self.generer_titre.toggled.connect(self._maj_cout_estime)
         self.enrichir.toggled.connect(self._maj_cout_estime)
         self.longueur.currentIndexChanged.connect(self._maj_cout_estime)
-        self.langue.currentTextChanged.connect(self._maj_cout_estime)
-        self.region.currentTextChanged.connect(self._maj_cout_estime)
         self.audace.currentIndexChanged.connect(self._maj_cout_estime)
         self.references.toggled.connect(self._maj_cout_estime)
         self.fourchette.toggled.connect(self._maj_cout_estime)
@@ -767,8 +761,7 @@ class Compositeur(QWidget):
         return (
             not self.instrumental.isChecked()
             and not self.voix_sans_paroles.isChecked()
-            and not self.langue_libre.text().strip()
-            and self.langue.currentText() == "Français"
+            and self.langues.valeurs() == ["Français"]
             and self.longueur.currentData() == "Moyenne"
             and self.temperature.value() == 70
             and not self.generer_titre.isChecked()
@@ -789,9 +782,7 @@ class Compositeur(QWidget):
 
     def montrer_saisie_a_corriger(self, projet) -> None:
         """Ouvre l'onglet qui contient la première information manquante."""
-        if not (projet.theme or "").strip() or (
-            projet.langue_personnalisee and not (projet.langue or "").strip()
-        ):
+        if not (projet.theme or "").strip() or not (projet.langue or "").strip():
             self._ouvrir_onglet_forme("Thème")
             return
         if not projet.style_musical().strip():
@@ -819,8 +810,8 @@ class Compositeur(QWidget):
             self.combo_fournisseur.setCurrentIndex(index)
 
     def lire_projet(self) -> Projet:
-        personnalisee = self.region.currentText() == langue_autre()
-        langue = self.langue_libre.text().strip() if personnalisee else self.langue.currentText()
+        langue, _hors, _ecartee = lire_langue_morceau(self.langues.valeurs())
+        personnalisee = bool(langue) and not langue_connue(langue)
         index = self.longueur.currentIndex()
         longueur = self.longueur.itemData(index) or "Moyenne"
         projet = Projet(
@@ -1083,8 +1074,7 @@ class Compositeur(QWidget):
         self.champ_theme.clear()
 
     def _reset_langue(self) -> None:
-        self._poser_region_francais()
-        self.langue_libre.clear()
+        self.langues.definir(["Français"])
         self.instrumental.setChecked(False)
         self.voix_sans_paroles.setChecked(False)
         self._choisir_longueur("Moyenne")
@@ -1125,41 +1115,9 @@ class Compositeur(QWidget):
         choisir_combo(self.signature, "Auto", libelle_reglage)
         self._maj_tempo()
 
-    def _poser_region_francais(self) -> None:
-        self.region.setCurrentText(self._region_de("Français"))
-        self._remplir_langues()
-        self.langue.setCurrentText("Français")
-
     def _afficher_langue(self, projet: Projet) -> None:
-        if projet.langue_personnalisee or not langue_connue(projet.langue or ""):
-            self.region.setCurrentText(langue_autre())
-            self._remplir_langues()
-            self.langue_libre.setText(projet.langue or "")
-            return
-        self.region.setCurrentText(self._region_de(projet.langue))
-        self._remplir_langues()
-        self.langue.setCurrentText(projet.langue)
-
-    def _region_de(self, langue: str) -> str:
-        for region, noms in langues().items():
-            if langue in noms:
-                return region
-        return langue_autre()
-
-    def _remplir_langues(self) -> None:
-        region = self.region.currentText()
-        libre = region == langue_autre()
-        self.langue.setVisible(not libre)
-        self.langue_libre.setVisible(libre)
-        if libre:
-            return
-        courant = self.langue.currentText()
-        self.langue.blockSignals(True)
-        self.langue.clear()
-        self.langue.addItems(langues().get(region) or [])
-        if courant:
-            self.langue.setCurrentText(courant)
-        self.langue.blockSignals(False)
+        noms = parties_langues(projet.langue or "")
+        self.langues.definir(noms or ["Français"])
 
     def _choisir_longueur(self, nom: str) -> None:
         for index in range(self.longueur.count()):

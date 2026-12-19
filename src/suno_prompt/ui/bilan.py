@@ -218,9 +218,7 @@ def _lignes_structure(projet) -> tuple[LigneBilan, ...]:
 
 
 def _onglet_a_corriger(projet) -> str:
-    if not (projet.theme or "").strip() or (
-        projet.langue_personnalisee and not (projet.langue or "").strip()
-    ):
+    if not (projet.theme or "").strip() or not (projet.langue or "").strip():
         return "Thème"
     if not projet.style_musical().strip():
         return "Style"
